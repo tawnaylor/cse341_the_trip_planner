@@ -25,6 +25,7 @@ let trip, expense, tripsCol, expensesCol;
 
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.spyOn(console, 'error').mockImplementation(() => {});
   trip = { _id: tripId, memberIds: [alice, bob] };
   expense = { _id: expenseId, tripId, amountCents: 3000, paidBy: alice, splitType: 'equal', splits: [] };
   tripsCol = { findOne: jest.fn(async () => trip) };
@@ -50,6 +51,10 @@ async function invoke(name, opts = {}) {
   await controller[name](req, res);
   return res;
 }
+
+afterEach(() => jest.restoreAllMocks());
+
+const GENERIC_500 = { message: 'An unexpected server error occurred' };
 
 const tripParams = { tripId: String(tripId) };
 const idParams = { id: String(expenseId) };
@@ -101,6 +106,7 @@ describe('listByTrip', () => {
     tripsCol.findOne.mockRejectedValue(new Error('db down'));
     const res = await invoke('listByTrip', { params: tripParams });
     expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).toHaveBeenCalledWith(GENERIC_500);
   });
 });
 
@@ -127,6 +133,7 @@ describe('getOne', () => {
     expensesCol.findOne.mockRejectedValue(new Error('db down'));
     const res = await invoke('getOne', { params: idParams });
     expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).toHaveBeenCalledWith(GENERIC_500);
   });
 });
 
@@ -168,6 +175,17 @@ describe('create', () => {
     expect(expensesCol.insertOne).not.toHaveBeenCalled();
   });
 
+  it('rejects the same person listed twice in a split', async () => {
+    const res = await invoke('create', {
+      params: tripParams,
+      body: { ...validBody, splitType: 'custom', splits: [
+        { userId: String(alice), amountCents: 1000 }, { userId: String(alice), amountCents: 2001 }] },
+    });
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({ message: 'Each person can appear only once in splits' });
+    expect(expensesCol.insertOne).not.toHaveBeenCalled();
+  });
+
   it('rejects a payer who is not a trip member', async () => {
     const res = await invoke('create', { params: tripParams, body: { ...validBody, paidBy: String(stranger) } });
     expect(res.status).toHaveBeenCalledWith(400);
@@ -194,6 +212,16 @@ describe('create', () => {
     expensesCol.insertOne.mockRejectedValue(new Error('db down'));
     const res = await invoke('create', { params: tripParams, body: validBody });
     expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).toHaveBeenCalledWith(GENERIC_500);
+  });
+});
+
+describe('500 responses', () => {
+  it('logs the real error but never sends it to the client', async () => {
+    tripsCol.findOne.mockRejectedValue(new Error('secret connection string'));
+    const res = await invoke('listByTrip', { params: tripParams });
+    expect(console.error).toHaveBeenCalledWith('Expenses request failed:', 'secret connection string');
+    expect(JSON.stringify(res.json.mock.calls)).not.toContain('secret');
   });
 });
 
@@ -234,6 +262,7 @@ describe('update', () => {
     expensesCol.replaceOne.mockRejectedValue(new Error('db down'));
     const res = await invoke('update', { params: idParams, body: validBody });
     expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).toHaveBeenCalledWith(GENERIC_500);
   });
 });
 
@@ -262,6 +291,7 @@ describe('remove', () => {
     expensesCol.deleteOne.mockRejectedValue(new Error('db down'));
     const res = await invoke('remove', { params: idParams });
     expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).toHaveBeenCalledWith(GENERIC_500);
   });
 });
 
@@ -281,6 +311,19 @@ describe('settlement', () => {
     expect(res.json).toHaveBeenCalledWith({ balances: { [alice]: 0, [bob]: 0 }, payments: [] });
   });
 
+  it('includes a former member who still appears in an old expense', async () => {
+    const gone = new ObjectId('67a123456789abcdef000009');
+    expense = { ...expense, paidBy: gone, amountCents: 3000 };
+    const res = await invoke('settlement', { params: tripParams });
+    expect(res.json).toHaveBeenCalledWith({
+      balances: { [alice]: -1500, [bob]: -1500, [gone]: 3000 },
+      payments: [
+        { from: String(alice), to: String(gone), amountCents: 1500 },
+        { from: String(bob), to: String(gone), amountCents: 1500 },
+      ],
+    });
+  });
+
   it('returns 403 for a non-member', async () => {
     const res = await invoke('settlement', { params: tripParams, user: { _id: stranger } });
     expect(res.status).toHaveBeenCalledWith(403);
@@ -296,5 +339,6 @@ describe('settlement', () => {
     expensesCol.find.mockImplementation(() => { throw new Error('db down'); });
     const res = await invoke('settlement', { params: tripParams });
     expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).toHaveBeenCalledWith(GENERIC_500);
   });
 });
