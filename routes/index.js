@@ -10,7 +10,7 @@ router.get('/', (req, res) => {
 
 router.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
-// TODO (Member 1): mount auth routes, for example router.use('/auth', require('./auth'));
+router.use('/auth', require('./auth'));
 
 router.use('/users', require('./users'));
 router.use('/', require('./activities'));

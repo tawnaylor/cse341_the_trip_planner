@@ -38,7 +38,11 @@ beforeEach(() => {
   getDb.mockReturnValue({ collection: (name) => (name === 'trips' ? tripsCol : expensesCol) });
   app = express();
   app.use(express.json());
-  app.use((req, res, next) => { req.user = user; next(); });
+  app.use((req, res, next) => {
+    req.user = user;
+    req.isAuthenticated = () => Boolean(user);
+    next();
+  });
   app.use(routes);
 });
 

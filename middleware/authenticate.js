@@ -1,9 +1,8 @@
-// OWNER: Member 1
-// PLACEHOLDER: this currently lets every request through so the team can build
-// and test routes before OAuth is finished.
-// TODO (Member 1): replace with a real check that returns 401 when no user is logged in.
-
+const { validId } = require('../services/authUsers.js');
 const isAuthenticated = (req, res, next) => {
+  if (typeof req.isAuthenticated !== 'function' || !req.isAuthenticated() || !validId(req.user?._id)) {
+    return res.status(401).json({ message: 'Sign in is required' });
+  }
   next();
 };
 
