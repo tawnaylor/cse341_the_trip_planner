@@ -4,7 +4,7 @@ const { ObjectId } = require('mongodb');
 
 jest.mock('../db/connect', () => ({ getDb: jest.fn() }));
 const { getDb } = require('../db/connect');
-const routes = require('../routes/expenses');
+const routes = require('./expenses');
 
 const tripId = new ObjectId('67a123456789abcdef000001');
 const alice = new ObjectId('67a123456789abcdef000002');
