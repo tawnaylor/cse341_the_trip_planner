@@ -1,0 +1,129 @@
+// all shared request/response shapes
+const { id } = require('./common');
+
+const activityFields = {
+  title: {
+    type: 'string', minLength: 3, maxLength: 100, pattern: '\\S',
+    description: 'Required; trimmed, 3-100 characters with non-whitespace text'
+  },
+  description: { type: 'string', maxLength: 500, description: 'Optional; trimmed, at most 500 characters' },
+  date: { type: 'string', format: 'date', description: 'Optional YYYY-MM-DD within the trip dates (UTC)' },
+  estimatedCost: { type: 'number', minimum: 0, description: 'Optional cost in the agreed trip currency' }
+};
+const splitTypes = ['equal', 'percentage', 'custom'];
+const categories = ['lodging', 'food', 'transport', 'activity', 'other'];
+const split = {
+  type: 'object', required: ['userId'],
+  properties: {
+    userId: id,
+    percent: { type: 'number', minimum: 0, exclusiveMinimum: true, maximum: 100 },
+    amountCents: { type: 'integer', minimum: 0, maximum: 100000000000 }
+  }
+};
+const expenseFields = {
+  description: { type: 'string', minLength: 2, maxLength: 100 },
+  amountCents: { type: 'integer', minimum: 1, maximum: 100000000000 },
+  paidBy: { ...id, description: 'Local user ID of the trip member who paid' },
+  splitType: { type: 'string', enum: splitTypes },
+  splits: {
+    type: 'array', items: split,
+    description: 'For percentage: userId and percent, totaling 100. For custom: userId and amountCents, totaling the expense. For equal: leave empty.'
+  },
+  category: { type: 'string', enum: categories },
+  date: { type: 'string', description: 'An ISO 8601 date or date-time', example: '2026-07-01' }
+};
+const expenseRequired = ['description', 'amountCents', 'paidBy', 'splitType', 'category', 'date'];
+
+module.exports = {
+  SignedInUser: {
+    type: 'object', required: ['_id', 'displayName', 'email'],
+    properties: {
+      _id: id, displayName: { type: 'string' }, email: { type: 'string', format: 'email' },
+      avatarUrl: { type: 'string', format: 'uri' }, homeCity: { type: 'string' },
+      createdAt: { type: 'string', format: 'date-time' }
+    }
+  },
+  ActivityInput: {
+    type: 'object', required: ['title'], additionalProperties: false, properties: activityFields,
+    example: { title: 'Visit the night market', description: 'Explore the food stalls together', estimatedCost: 15 }
+  },
+  Activity: {
+    type: 'object', required: ['_id', 'tripId', 'proposedBy', 'title', 'votes', 'status'],
+    properties: {
+      ...activityFields, _id: id, tripId: id, proposedBy: id,
+      votes: { type: 'array', items: id, uniqueItems: true },
+      status: { type: 'string', enum: ['proposed', 'selected', 'rejected'] }
+    }
+  },
+  VoteResult: {
+    type: 'object', required: ['message', 'activityId', 'voted', 'voteCount'],
+    properties: {
+      message: { type: 'string' }, activityId: id,
+      voted: { type: 'boolean', description: 'Whether you have a vote after this request' },
+      voteCount: { type: 'integer', minimum: 0 }
+    },
+    example: { message: 'Vote added', activityId: '67a123456789abcdef000003', voted: true, voteCount: 1 }
+  },
+  ExpenseInput: {
+    type: 'object', required: expenseRequired, properties: expenseFields,
+    example: {
+      description: 'Cabin rental', amountCents: 45000, paidBy: '67a123456789abcdef000002',
+      splitType: 'equal', splits: [], category: 'lodging', date: '2026-07-01'
+    }
+  },
+  Expense: {
+    type: 'object', required: ['_id', 'tripId', ...expenseRequired, 'splits'],
+    properties: { ...expenseFields, _id: id, tripId: id, date: { type: 'string', format: 'date-time' } }
+  },
+  Settlement: {
+    type: 'object', required: ['balances', 'payments'],
+    properties: {
+      balances: {
+        type: 'object', additionalProperties: { type: 'integer' },
+        description: 'Net cents per local user ID; positive means owed money, negative means owes money'
+      },
+      payments: {
+        type: 'array', items: {
+          type: 'object', required: ['from', 'to', 'amountCents'],
+          properties: { from: id, to: id, amountCents: { type: 'integer', minimum: 1 } }
+        }
+      }
+    },
+    example: {
+      balances: { '67a123456789abcdef000002': 1500, '67a123456789abcdef000003': -1500 },
+      payments: [{ from: '67a123456789abcdef000003', to: '67a123456789abcdef000002', amountCents: 1500 }]
+    }
+  },
+  Message: { type: 'object', required: ['message'], properties: { message: { type: 'string' } } },
+  Error: {
+    type: 'object', required: ['message'],
+    properties: {
+      message: { type: 'string' },
+      errors: {
+        type: 'array', items: { type: 'object', properties: { field: { type: 'string' }, message: { type: 'string' } } }
+      }
+    }
+  },
+  ExpenseError: {
+    type: 'object', description: 'Validation returns errors; other failures return message.',
+    properties: {
+      message: { type: 'string' },
+      errors: {
+        type: 'array', items: {
+          type: 'object', properties: {
+            type: { type: 'string' }, path: { type: 'string' },
+            location: { type: 'string' }, msg: { type: 'string' }
+          }
+        }
+      }
+    }
+  },
+  CsrfToken: {
+    type: 'object', required: ['csrfToken'], properties: { csrfToken: { type: 'string', pattern: '^[a-f0-9]{64}$' } }
+  },
+  Welcome: {
+    type: 'object', required: ['message', 'docs'],
+    properties: { message: { type: 'string' }, docs: { type: 'string' } },
+    example: { message: 'Group Trip Planner API', docs: '/api-docs' }
+  }
+};

@@ -3,32 +3,288 @@
   "info": {
     "title": "Group Trip Planner API",
     "version": "1.0.0",
-    "description": "Activities CRUD and voting for group trips. Protected routes require a signed-in session. Authentication integration is still pending; Activities return 401 until a valid session is available"
+    "description": "Open /auth/google in a browser tab to sign in, then return to /api-docs/ on the same host. GET /auth/me returns your local MongoDB user ID. Protected routes use your browser session. Users CRUD and Trips integration remain separate work items."
   },
   "basePath": "/",
-  "tags": [
-    {
-      "name": "Activities",
-      "description": "Create, view, update, delete, and vote on trip activities"
-    },
-    {
-      "name": "Expenses",
-      "description": "Log shared expenses and see who owes whom. All amounts are integer cents"
-    }
-  ],
   "consumes": [
     "application/json"
   ],
   "produces": [
     "application/json"
   ],
+  "tags": [
+    {
+      "name": "Authentication",
+      "description": "Google login, current user and logout"
+    },
+    {
+      "name": "Activities",
+      "description": "Create, view, update, delete and vote on activities"
+    },
+    {
+      "name": "Expenses",
+      "description": "Shared expenses and settlement; amounts are integer cents"
+    },
+    {
+      "name": "General",
+      "description": "API welcome message"
+    }
+  ],
   "paths": {
     "/": {
       "get": {
-        "description": "",
+        "tags": [
+          "General"
+        ],
+        "summary": "API welcome message",
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "API is running",
+            "schema": {
+              "$ref": "#/definitions/Welcome"
+            }
+          }
+        }
+      }
+    },
+    "/auth/google": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Start Google sign-in in a browser tab",
+        "description": "Open /auth/google directly in a browser. Google login is an interactive redirect flow; do not start it with Try it out.",
+        "responses": {
+          "302": {
+            "description": "Redirect to Google"
+          },
+          "500": {
+            "description": "Authentication or session request failed",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "503": {
+            "description": "Authentication is not configured",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      }
+    },
+    "/auth/google/callback": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Google callback; used automatically after login",
+        "description": "Google supplies the code and state. They must belong to the browser session that started login. Do not execute this manually.",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "type": "string",
+            "description": "Authorization code supplied by Google on success"
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "type": "string",
+            "description": "One-use state supplied by Google"
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "type": "string",
+            "description": "Google error if consent is denied"
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Signed in; redirect to /api-docs/"
+          },
+          "401": {
+            "description": "Google sign-in denied or profile invalid"
+          },
+          "403": {
+            "description": "Invalid, missing or reused OAuth state"
+          },
+          "500": {
+            "description": "Authentication or session request failed",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "503": {
+            "description": "Authentication is not configured",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Get the signed-in user",
+        "responses": {
+          "200": {
+            "description": "Your local user profile",
+            "schema": {
+              "$ref": "#/definitions/SignedInUser"
+            }
+          },
+          "401": {
+            "description": "Sign in is required",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "Authentication or session request failed",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      }
+    },
+    "/auth/csrf": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Get the token required for POST logout",
+        "responses": {
+          "200": {
+            "description": "Copy csrfToken into the logout X-CSRF-Token header",
+            "schema": {
+              "$ref": "#/definitions/CsrfToken"
+            }
+          },
+          "401": {
+            "description": "Sign in is required",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "Authentication or session request failed",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "503": {
+            "description": "Authentication is not configured",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Open the logout confirmation in a browser",
+        "description": "GET displays an HTML form. Confirming the form sends POST and ends the session.",
+        "produces": [
+          "text/html",
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "HTML confirmation form",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "401": {
+            "description": "Sign in is required",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "Authentication or session request failed",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "503": {
+            "description": "Authentication is not configured",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "End your session",
+        "description": "In Swagger, get /auth/csrf first and use its token in the header. No body is needed. The browser confirmation form alternatively submits csrfToken as form data and receives a 303 redirect.",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "type": "string",
+            "description": "Token from GET /auth/csrf (Swagger flow)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Signed out",
+            "schema": {
+              "$ref": "#/definitions/Message"
+            }
+          },
+          "303": {
+            "description": "Form logout: redirect to /api-docs/"
+          },
+          "400": {
+            "description": "Invalid request body",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "401": {
+            "description": "Sign in is required",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "403": {
+            "description": "Invalid CSRF token or cross-origin request",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "Authentication or session request failed",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "503": {
+            "description": "Authentication is not configured",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
           }
         }
       }
@@ -39,7 +295,7 @@
           "Activities"
         ],
         "summary": "List activities for a trip, most votes first",
-        "description": "Equal vote counts use activity ID order for a stable display. This does not select an itinerary winner",
+        "description": "Trip members and organizers only. Equal counts use activity ID order. This does not select an itinerary winner.",
         "parameters": [
           {
             "name": "tripId",
@@ -56,38 +312,35 @@
               "type": "array",
               "items": {
                 "$ref": "#/definitions/Activity"
-              },
-              "xml": {
-                "name": "main"
               }
             }
           },
           "400": {
-            "description": "Invalid request, activity date outside the trip dates, or trip not open for planning.",
+            "description": "Invalid ID or request data",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "401": {
-            "description": "Sign in is required.",
+            "description": "Sign in is required",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "403": {
-            "description": "Not a trip member, or not permitted to change this activity",
+            "description": "Not permitted for this trip or activity, or a cross-origin write",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "404": {
-            "description": "Trip or activity not found",
+            "description": "Trip or requested item not found",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "500": {
-            "description": "An unexpected server or database error occurred",
+            "description": "Server or database error",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -99,7 +352,7 @@
           "Activities"
         ],
         "summary": "Suggest an activity for a trip",
-        "description": "",
+        "description": "Trip members and organizers may propose activities while the trip is planning.",
         "parameters": [
           {
             "name": "tripId",
@@ -119,37 +372,49 @@
         ],
         "responses": {
           "201": {
-            "description": "Activity created.",
+            "description": "Activity created",
             "schema": {
               "$ref": "#/definitions/Activity"
             }
           },
           "400": {
-            "description": "Invalid request, activity date outside the trip dates, or trip not open for planning.",
+            "description": "Invalid ID/body, activity date outside trip dates, or trip not open for planning",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "401": {
-            "description": "Sign in is required.",
+            "description": "Sign in is required",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "403": {
-            "description": "Not a trip member, or not permitted to change this activity",
+            "description": "Not permitted for this trip or activity, or a cross-origin write",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "404": {
-            "description": "Trip or activity not found",
+            "description": "Trip or requested item not found",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "413": {
+            "description": "Request body is too large",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "415": {
+            "description": "Use application/json for the request body",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "500": {
-            "description": "An unexpected server or database error occurred",
+            "description": "Server or database error",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -163,7 +428,6 @@
           "Activities"
         ],
         "summary": "Get one activity in a trip",
-        "description": "",
         "parameters": [
           {
             "name": "tripId",
@@ -182,37 +446,37 @@
         ],
         "responses": {
           "200": {
-            "description": "Activity returned.",
+            "description": "Activity returned",
             "schema": {
               "$ref": "#/definitions/Activity"
             }
           },
           "400": {
-            "description": "Invalid request, activity date outside the trip dates, or trip not open for planning.",
+            "description": "Invalid ID or request data",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "401": {
-            "description": "Sign in is required.",
+            "description": "Sign in is required",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "403": {
-            "description": "Not a trip member, or not permitted to change this activity",
+            "description": "Not permitted for this trip or activity, or a cross-origin write",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "404": {
-            "description": "Trip or activity not found",
+            "description": "Trip or requested item not found",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "500": {
-            "description": "An unexpected server or database error occurred",
+            "description": "Server or database error",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -224,7 +488,7 @@
           "Activities"
         ],
         "summary": "Replace editable activity fields",
-        "description": "Only the proposer or organizer may edit while the trip is planning. Omitted optional fields are removed. Votes and status are preserved",
+        "description": "Only the proposer or organizer may edit while planning. Omitted optional fields are removed. Votes and status are preserved.",
         "parameters": [
           {
             "name": "tripId",
@@ -251,37 +515,49 @@
         ],
         "responses": {
           "200": {
-            "description": "Activity updated.",
+            "description": "Activity updated",
             "schema": {
               "$ref": "#/definitions/Message"
             }
           },
           "400": {
-            "description": "Invalid request, activity date outside the trip dates, or trip not open for planning.",
+            "description": "Invalid ID/body, activity date outside trip dates, or trip not open for planning",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "401": {
-            "description": "Sign in is required.",
+            "description": "Sign in is required",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "403": {
-            "description": "Not a trip member, or not permitted to change this activity",
+            "description": "Not permitted for this trip or activity, or a cross-origin write",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "404": {
-            "description": "Trip or activity not found",
+            "description": "Trip or requested item not found",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "413": {
+            "description": "Request body is too large",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "415": {
+            "description": "Use application/json for the request body",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "500": {
-            "description": "An unexpected server or database error occurred",
+            "description": "Server or database error",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -293,7 +569,6 @@
           "Activities"
         ],
         "summary": "Delete an activity",
-        "description": "Only the proposer or organizer may delete while the trip is planning",
         "parameters": [
           {
             "name": "tripId",
@@ -310,36 +585,49 @@
             "pattern": "^[a-fA-F0-9]{24}$"
           }
         ],
+        "description": "Only the proposer or organizer may delete while planning.",
         "responses": {
           "204": {
-            "description": "Activity deleted. No response body"
+            "description": "Activity deleted; no response body"
           },
           "400": {
-            "description": "Invalid request, activity date outside the trip dates, or trip not open for planning.",
+            "description": "Invalid ID/body, activity date outside trip dates, or trip not open for planning",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "401": {
-            "description": "Sign in is required.",
+            "description": "Sign in is required",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "403": {
-            "description": "Not a trip member, or not permitted to change this activity",
+            "description": "Not permitted for this trip or activity, or a cross-origin write",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "404": {
-            "description": "Trip or activity not found",
+            "description": "Trip or requested item not found",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "413": {
+            "description": "Request body is too large",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "415": {
+            "description": "Use application/json for the request body",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "500": {
-            "description": "An unexpected server or database error occurred",
+            "description": "Server or database error",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -353,7 +641,6 @@
           "Activities"
         ],
         "summary": "Toggle your vote for an activity",
-        "description": "Any signed-in trip member or organizer can vote while the trip is planning. No request body. First call adds your vote; next call removes it. Each user has at most one vote per activity and may vote on multiple activities. Every call toggles, including retries; check the activity before retrying an uncertain request. Winner selection happens separately when the itinerary is locked",
         "parameters": [
           {
             "name": "tripId",
@@ -370,78 +657,16 @@
             "pattern": "^[a-fA-F0-9]{24}$"
           }
         ],
+        "description": "Trip members and organizers may vote while planning. No body; an empty JSON object is also accepted. The voter is the signed-in local user. Every request toggles, including retries: check your vote before retrying an uncertain request. Users can vote on multiple activities. Winner selection is separate.",
         "responses": {
           "200": {
-            "description": "Vote added or removed.",
+            "description": "Vote added or removed",
             "schema": {
               "$ref": "#/definitions/VoteResult"
             }
           },
           "400": {
-            "description": "Invalid request, activity date outside the trip dates, or trip not open for planning.",
-            "schema": {
-              "$ref": "#/definitions/Error"
-            }
-          },
-          "401": {
-            "description": "Sign in is required.",
-            "schema": {
-              "$ref": "#/definitions/Error"
-            }
-          },
-          "403": {
-            "description": "Not a trip member, or not permitted to change this activity",
-            "schema": {
-              "$ref": "#/definitions/Error"
-            }
-          },
-          "404": {
-            "description": "Trip or activity not found",
-            "schema": {
-              "$ref": "#/definitions/Error"
-            }
-          },
-          "500": {
-            "description": "An unexpected server or database error occurred",
-            "schema": {
-              "$ref": "#/definitions/Error"
-            }
-          }
-        },
-        "autoBody": false
-      }
-    },
-    "/trips/{tripId}/expenses": {
-      "get": {
-        "tags": [
-          "Expenses"
-        ],
-        "summary": "List a trip expenses, newest first",
-        "description": "",
-        "parameters": [
-          {
-            "name": "tripId",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "pattern": "^[a-fA-F0-9]{24}$"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Expenses returned",
-            "schema": {
-              "type": "array",
-              "items": {
-                "$ref": "#/definitions/Expense"
-              },
-              "xml": {
-                "name": "main"
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid ID, invalid request body, or invalid split",
+            "description": "Invalid ID/body, activity date outside trip dates, or trip not open for planning",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -453,19 +678,90 @@
             }
           },
           "403": {
-            "description": "Not a member of this trip",
+            "description": "Not permitted for this trip or activity, or a cross-origin write",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "404": {
-            "description": "Trip or expense not found",
+            "description": "Trip or requested item not found",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "413": {
+            "description": "Request body is too large",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "415": {
+            "description": "Use application/json for the request body",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "500": {
-            "description": "An unexpected server or database error occurred",
+            "description": "Server or database error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      }
+    },
+    "/trips/{tripId}/expenses": {
+      "get": {
+        "tags": [
+          "Expenses"
+        ],
+        "summary": "List trip expenses, newest first",
+        "parameters": [
+          {
+            "name": "tripId",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$"
+          }
+        ],
+        "description": "The signed-in user must be in the trip memberIds list.",
+        "responses": {
+          "200": {
+            "description": "Expenses returned",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Expense"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid ID, request fields, trip members, or split amounts",
+            "schema": {
+              "$ref": "#/definitions/ExpenseError"
+            }
+          },
+          "401": {
+            "description": "Sign in is required",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "403": {
+            "description": "Not permitted for this trip or activity, or a cross-origin write",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "404": {
+            "description": "Trip or requested item not found",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "Server or database error",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -477,7 +773,6 @@
           "Expenses"
         ],
         "summary": "Log an expense",
-        "description": "",
         "parameters": [
           {
             "name": "tripId",
@@ -495,6 +790,7 @@
             }
           }
         ],
+        "description": "The signed-in user, payer and split participants must be trip members.",
         "responses": {
           "201": {
             "description": "Expense created",
@@ -503,9 +799,9 @@
             }
           },
           "400": {
-            "description": "Invalid ID, invalid request body, or invalid split",
+            "description": "Invalid ID, request fields, trip members, or split amounts",
             "schema": {
-              "$ref": "#/definitions/Error"
+              "$ref": "#/definitions/ExpenseError"
             }
           },
           "401": {
@@ -515,19 +811,31 @@
             }
           },
           "403": {
-            "description": "Not a member of this trip",
+            "description": "Not permitted for this trip or activity, or a cross-origin write",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "404": {
-            "description": "Trip or expense not found",
+            "description": "Trip or requested item not found",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "413": {
+            "description": "Request body is too large",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "415": {
+            "description": "Use application/json for the request body",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "500": {
-            "description": "An unexpected server or database error occurred",
+            "description": "Server or database error",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -540,8 +848,7 @@
         "tags": [
           "Expenses"
         ],
-        "summary": "Balances and who pays whom",
-        "description": "Positive balances are owed money, negative balances owe money. All amounts are in cents",
+        "summary": "Calculate balances and who pays whom",
         "parameters": [
           {
             "name": "tripId",
@@ -551,17 +858,18 @@
             "pattern": "^[a-fA-F0-9]{24}$"
           }
         ],
+        "description": "Trip members only. All amounts are in cents. Positive balances are owed money; negative balances owe money.",
         "responses": {
           "200": {
-            "description": "Balances and payments",
+            "description": "Balances and suggested payments",
             "schema": {
               "$ref": "#/definitions/Settlement"
             }
           },
           "400": {
-            "description": "Invalid ID, invalid request body, or invalid split",
+            "description": "Invalid ID, request fields, trip members, or split amounts",
             "schema": {
-              "$ref": "#/definitions/Error"
+              "$ref": "#/definitions/ExpenseError"
             }
           },
           "401": {
@@ -571,19 +879,19 @@
             }
           },
           "403": {
-            "description": "Not a member of this trip",
+            "description": "Not permitted for this trip or activity, or a cross-origin write",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "404": {
-            "description": "Trip or expense not found",
+            "description": "Trip or requested item not found",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "500": {
-            "description": "An unexpected server or database error occurred",
+            "description": "Server or database error",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -597,7 +905,6 @@
           "Expenses"
         ],
         "summary": "Get one expense",
-        "description": "",
         "parameters": [
           {
             "name": "id",
@@ -615,9 +922,9 @@
             }
           },
           "400": {
-            "description": "Invalid ID, invalid request body, or invalid split",
+            "description": "Invalid ID, request fields, trip members, or split amounts",
             "schema": {
-              "$ref": "#/definitions/Error"
+              "$ref": "#/definitions/ExpenseError"
             }
           },
           "401": {
@@ -627,19 +934,19 @@
             }
           },
           "403": {
-            "description": "Not a member of this trip",
+            "description": "Not permitted for this trip or activity, or a cross-origin write",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "404": {
-            "description": "Trip or expense not found",
+            "description": "Trip or requested item not found",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "500": {
-            "description": "An unexpected server or database error occurred",
+            "description": "Server or database error",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -651,7 +958,6 @@
           "Expenses"
         ],
         "summary": "Replace an expense",
-        "description": "",
         "parameters": [
           {
             "name": "id",
@@ -669,6 +975,7 @@
             }
           }
         ],
+        "description": "Trip members only. Send all required expense fields.",
         "responses": {
           "200": {
             "description": "Expense updated",
@@ -677,9 +984,9 @@
             }
           },
           "400": {
-            "description": "Invalid ID, invalid request body, or invalid split",
+            "description": "Invalid ID, request fields, trip members, or split amounts",
             "schema": {
-              "$ref": "#/definitions/Error"
+              "$ref": "#/definitions/ExpenseError"
             }
           },
           "401": {
@@ -689,19 +996,31 @@
             }
           },
           "403": {
-            "description": "Not a member of this trip",
+            "description": "Not permitted for this trip or activity, or a cross-origin write",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "404": {
-            "description": "Trip or expense not found",
+            "description": "Trip or requested item not found",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "413": {
+            "description": "Request body is too large",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "415": {
+            "description": "Use application/json for the request body",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "500": {
-            "description": "An unexpected server or database error occurred",
+            "description": "Server or database error",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -713,7 +1032,6 @@
           "Expenses"
         ],
         "summary": "Delete an expense",
-        "description": "",
         "parameters": [
           {
             "name": "id",
@@ -723,6 +1041,7 @@
             "pattern": "^[a-fA-F0-9]{24}$"
           }
         ],
+        "description": "Trip members only. Returns a JSON message with status 200.",
         "responses": {
           "200": {
             "description": "Expense deleted",
@@ -731,9 +1050,9 @@
             }
           },
           "400": {
-            "description": "Invalid ID, invalid request body, or invalid split",
+            "description": "Invalid ID, request fields, trip members, or split amounts",
             "schema": {
-              "$ref": "#/definitions/Error"
+              "$ref": "#/definitions/ExpenseError"
             }
           },
           "401": {
@@ -743,19 +1062,31 @@
             }
           },
           "403": {
-            "description": "Not a member of this trip",
+            "description": "Not permitted for this trip or activity, or a cross-origin write",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "404": {
-            "description": "Trip or expense not found",
+            "description": "Trip or requested item not found",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "413": {
+            "description": "Request body is too large",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "415": {
+            "description": "Use application/json for the request body",
             "schema": {
               "$ref": "#/definitions/Error"
             }
           },
           "500": {
-            "description": "An unexpected server or database error occurred",
+            "description": "Server or database error",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -765,192 +1096,36 @@
     }
   },
   "definitions": {
-    "ExpenseInput": {
-      "type": "object",
-      "required": [
-        "description",
-        "amountCents",
-        "paidBy",
-        "splitType",
-        "category",
-        "date"
-      ],
-      "properties": {
-        "description": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 100,
-          "example": "Cabin rental"
-        },
-        "amountCents": {
-          "type": "integer",
-          "minimum": 1,
-          "example": 45000
-        },
-        "paidBy": {
-          "type": "string",
-          "pattern": "^[a-fA-F0-9]{24}$",
-          "description": "Trip member who paid"
-        },
-        "splitType": {
-          "type": "string",
-          "enum": [
-            "equal",
-            "percentage",
-            "custom"
-          ]
-        },
-        "splits": {
-          "type": "array",
-          "description": "Required for percentage (userId and percent, totaling 100) and custom (userId and amountCents, totaling amountCents) splits. Ignored for equal",
-          "items": {
-            "type": "object",
-            "required": [
-              "userId"
-            ],
-            "properties": {
-              "userId": {
-                "type": "string",
-                "pattern": "^[a-fA-F0-9]{24}$"
-              },
-              "percent": {
-                "type": "number",
-                "exclusiveMinimum": 0,
-                "maximum": 100
-              },
-              "amountCents": {
-                "type": "integer",
-                "minimum": 0
-              }
-            }
-          }
-        },
-        "category": {
-          "type": "string",
-          "enum": [
-            "lodging",
-            "food",
-            "transport",
-            "activity",
-            "other"
-          ]
-        },
-        "date": {
-          "type": "string",
-          "format": "date"
-        }
-      },
-      "example": {
-        "description": "Cabin rental",
-        "amountCents": 45000,
-        "paidBy": "67a123456789abcdef000002",
-        "splitType": "equal",
-        "category": "lodging",
-        "date": "2026-07-01"
-      }
-    },
-    "Expense": {
+    "SignedInUser": {
       "type": "object",
       "required": [
         "_id",
-        "tripId",
-        "description",
-        "amountCents",
-        "paidBy",
-        "splitType",
-        "splits",
-        "category",
-        "date"
+        "displayName",
+        "email"
       ],
       "properties": {
         "_id": {
           "type": "string",
           "pattern": "^[a-fA-F0-9]{24}$"
         },
-        "tripId": {
-          "type": "string",
-          "pattern": "^[a-fA-F0-9]{24}$"
-        },
-        "description": {
+        "displayName": {
           "type": "string"
         },
-        "amountCents": {
-          "type": "integer"
-        },
-        "paidBy": {
+        "email": {
           "type": "string",
-          "pattern": "^[a-fA-F0-9]{24}$"
+          "format": "email"
         },
-        "splitType": {
+        "avatarUrl": {
           "type": "string",
-          "enum": [
-            "equal",
-            "percentage",
-            "custom"
-          ]
+          "format": "uri"
         },
-        "splits": {
-          "type": "array",
-          "items": {
-            "type": "object"
-          }
-        },
-        "category": {
+        "homeCity": {
           "type": "string"
         },
-        "date": {
+        "createdAt": {
           "type": "string",
           "format": "date-time"
         }
-      }
-    },
-    "Settlement": {
-      "type": "object",
-      "required": [
-        "balances",
-        "payments"
-      ],
-      "properties": {
-        "balances": {
-          "type": "object",
-          "description": "Net cents per user ID. Positive is owed money, negative owes money",
-          "additionalProperties": {
-            "type": "integer"
-          }
-        },
-        "payments": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "from": {
-                "type": "string",
-                "pattern": "^[a-fA-F0-9]{24}$"
-              },
-              "to": {
-                "type": "string",
-                "pattern": "^[a-fA-F0-9]{24}$"
-              },
-              "amountCents": {
-                "type": "integer",
-                "minimum": 1
-              }
-            }
-          }
-        }
-      },
-      "example": {
-        "balances": {
-          "67a123456789abcdef000002": 1500,
-          "67a123456789abcdef000003": -1500
-        },
-        "payments": [
-          {
-            "from": "67a123456789abcdef000003",
-            "to": "67a123456789abcdef000002",
-            "amountCents": 1500
-          }
-        ]
       }
     },
     "ActivityInput": {
@@ -965,22 +1140,22 @@
           "minLength": 3,
           "maxLength": 100,
           "pattern": "\\S",
-          "description": "Required. Trimmed; must contain 3-100 characters and non-whitespace text"
+          "description": "Required; trimmed, 3-100 characters with non-whitespace text"
         },
         "description": {
           "type": "string",
           "maxLength": 500,
-          "description": "Optional activity details; trimmed, at most 500 characters"
+          "description": "Optional; trimmed, at most 500 characters"
         },
         "date": {
           "type": "string",
           "format": "date",
-          "description": "Optional YYYY-MM-DD date within the trip dates, using UTC calendar days"
+          "description": "Optional YYYY-MM-DD within the trip dates (UTC)"
         },
         "estimatedCost": {
           "type": "number",
           "minimum": 0,
-          "description": "Optional estimated cost in the agreed trip currency"
+          "description": "Optional cost in the agreed trip currency"
         }
       },
       "example": {
@@ -1005,22 +1180,22 @@
           "minLength": 3,
           "maxLength": 100,
           "pattern": "\\S",
-          "description": "Required. Trimmed; must contain 3-100 characters and non-whitespace text"
+          "description": "Required; trimmed, 3-100 characters with non-whitespace text"
         },
         "description": {
           "type": "string",
           "maxLength": 500,
-          "description": "Optional activity details; trimmed, at most 500 characters"
+          "description": "Optional; trimmed, at most 500 characters"
         },
         "date": {
           "type": "string",
           "format": "date",
-          "description": "Optional YYYY-MM-DD date within the trip dates, using UTC calendar days"
+          "description": "Optional YYYY-MM-DD within the trip dates (UTC)"
         },
         "estimatedCost": {
           "type": "number",
           "minimum": 0,
-          "description": "Optional estimated cost in the agreed trip currency"
+          "description": "Optional cost in the agreed trip currency"
         },
         "_id": {
           "type": "string",
@@ -1084,6 +1259,235 @@
         "voteCount": 1
       }
     },
+    "ExpenseInput": {
+      "type": "object",
+      "required": [
+        "description",
+        "amountCents",
+        "paidBy",
+        "splitType",
+        "category",
+        "date"
+      ],
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "amountCents": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000000000
+        },
+        "paidBy": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$",
+          "description": "Local user ID of the trip member who paid"
+        },
+        "splitType": {
+          "type": "string",
+          "enum": [
+            "equal",
+            "percentage",
+            "custom"
+          ]
+        },
+        "splits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "userId"
+            ],
+            "properties": {
+              "userId": {
+                "type": "string",
+                "pattern": "^[a-fA-F0-9]{24}$"
+              },
+              "percent": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMinimum": true,
+                "maximum": 100
+              },
+              "amountCents": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000000
+              }
+            }
+          },
+          "description": "For percentage: userId and percent, totaling 100. For custom: userId and amountCents, totaling the expense. For equal: leave empty."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "lodging",
+            "food",
+            "transport",
+            "activity",
+            "other"
+          ]
+        },
+        "date": {
+          "type": "string",
+          "description": "An ISO 8601 date or date-time",
+          "example": "2026-07-01"
+        }
+      },
+      "example": {
+        "description": "Cabin rental",
+        "amountCents": 45000,
+        "paidBy": "67a123456789abcdef000002",
+        "splitType": "equal",
+        "splits": [],
+        "category": "lodging",
+        "date": "2026-07-01"
+      }
+    },
+    "Expense": {
+      "type": "object",
+      "required": [
+        "_id",
+        "tripId",
+        "description",
+        "amountCents",
+        "paidBy",
+        "splitType",
+        "category",
+        "date",
+        "splits"
+      ],
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "amountCents": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000000000
+        },
+        "paidBy": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$",
+          "description": "Local user ID of the trip member who paid"
+        },
+        "splitType": {
+          "type": "string",
+          "enum": [
+            "equal",
+            "percentage",
+            "custom"
+          ]
+        },
+        "splits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "userId"
+            ],
+            "properties": {
+              "userId": {
+                "type": "string",
+                "pattern": "^[a-fA-F0-9]{24}$"
+              },
+              "percent": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMinimum": true,
+                "maximum": 100
+              },
+              "amountCents": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000000
+              }
+            }
+          },
+          "description": "For percentage: userId and percent, totaling 100. For custom: userId and amountCents, totaling the expense. For equal: leave empty."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "lodging",
+            "food",
+            "transport",
+            "activity",
+            "other"
+          ]
+        },
+        "date": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "_id": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        },
+        "tripId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        }
+      }
+    },
+    "Settlement": {
+      "type": "object",
+      "required": [
+        "balances",
+        "payments"
+      ],
+      "properties": {
+        "balances": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "description": "Net cents per local user ID; positive means owed money, negative means owes money"
+        },
+        "payments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "from",
+              "to",
+              "amountCents"
+            ],
+            "properties": {
+              "from": {
+                "type": "string",
+                "pattern": "^[a-fA-F0-9]{24}$"
+              },
+              "to": {
+                "type": "string",
+                "pattern": "^[a-fA-F0-9]{24}$"
+              },
+              "amountCents": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      },
+      "example": {
+        "balances": {
+          "67a123456789abcdef000002": 1500,
+          "67a123456789abcdef000003": -1500
+        },
+        "payments": [
+          {
+            "from": "67a123456789abcdef000003",
+            "to": "67a123456789abcdef000002",
+            "amountCents": 1500
+          }
+        ]
+      }
+    },
     "Message": {
       "type": "object",
       "required": [
@@ -1118,6 +1522,66 @@
             }
           }
         }
+      }
+    },
+    "ExpenseError": {
+      "type": "object",
+      "description": "Validation returns errors; other failures return message.",
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "location": {
+                "type": "string"
+              },
+              "msg": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "CsrfToken": {
+      "type": "object",
+      "required": [
+        "csrfToken"
+      ],
+      "properties": {
+        "csrfToken": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "Welcome": {
+      "type": "object",
+      "required": [
+        "message",
+        "docs"
+      ],
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "docs": {
+          "type": "string"
+        }
+      },
+      "example": {
+        "message": "Group Trip Planner API",
+        "docs": "/api-docs"
       }
     }
   }
