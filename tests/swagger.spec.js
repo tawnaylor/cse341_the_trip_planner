@@ -82,3 +82,28 @@ test('Try it out follows the documentation host on localhost and Render', () => 
   expect(document.host).toBeUndefined();
   expect(document.schemes).toBeUndefined();
 });
+
+test('every trip, activity and expense operation documents 400, 401, 403, 404 and 500', () => {
+  const protectedPaths = Object.entries(document.paths)
+    .filter(([url]) => /^\/(trips|activities|expenses|users)/.test(url));
+  expect(protectedPaths.length).toBeGreaterThan(0);
+  for (const [url, operations] of protectedPaths) {
+    for (const [method, operation] of Object.entries(operations)) {
+      for (const code of ['400', '401', '403', '404', '500']) {
+        if (!operation.responses[code]) throw new Error(`${method.toUpperCase()} ${url} is missing a ${code} response`);
+      }
+    }
+  }
+});
+
+test('every operation that takes a JSON body documents 413 and 415', () => {
+  for (const [url, operations] of Object.entries(document.paths)) {
+    for (const [method, operation] of Object.entries(operations)) {
+      const hasBody = (operation.parameters || []).some((parameter) => parameter.in === 'body');
+      if (!hasBody) continue;
+      for (const code of ['413', '415']) {
+        if (!operation.responses[code]) throw new Error(`${method.toUpperCase()} ${url} is missing a ${code} response`);
+      }
+    }
+  }
+});
