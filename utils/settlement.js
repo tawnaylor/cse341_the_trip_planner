@@ -4,8 +4,10 @@ function calculateBalances(expenses, memberIds) {
   const ids = memberIds.map(String);
   const balances = Object.fromEntries(ids.map(id => [id, 0]));
   for (const e of expenses) {
-    balances[String(e.paidBy)] += e.amountCents;
-    for (const s of getShares(e, ids)) balances[String(s.userId)] -= s.amountCents;
+    // Someone who left the trip can still appear in old expenses, so start them at 0 on first sight.
+    const add = (userId, cents) => { balances[String(userId)] = (balances[String(userId)] || 0) + cents; };
+    add(e.paidBy, e.amountCents);
+    for (const s of getShares(e, ids)) add(s.userId, -s.amountCents);
   }
   return balances; // positive = is owed money, negative = owes money
 }

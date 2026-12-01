@@ -84,7 +84,11 @@ function buildExpense(body, trip) {
   return { doc };
 }
 
-const fail = (res, err) => res.status(500).json({ message: err.message });
+// Log the real cause on the server, but never send it to the client.
+const fail = (res, err) => {
+  console.error('Expenses request failed:', err.message);
+  res.status(500).json({ message: 'An unexpected server error occurred' });
+};
 
 exports.listByTrip = async (req, res) => {
   try {

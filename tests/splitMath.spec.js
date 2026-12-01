@@ -41,3 +41,29 @@ describe('getShares', () => {
     expect(() => getShares({ splitType: 'bogus', amountCents: 100 }, ['a'])).toThrow(/splitType/);
   });
 });
+
+describe('duplicate people in splits', () => {
+  it('rejects the same person twice in a percentage split', () => {
+    expect(() => percentShares(1000, [
+      { userId: 'a', percent: 50 },
+      { userId: 'a', percent: 50 },
+    ])).toThrow('Each person can appear only once in splits');
+  });
+
+  it('rejects the same person twice in a custom split', () => {
+    expect(() => customShares(1000, [
+      { userId: 'a', amountCents: 400 },
+      { userId: 'a', amountCents: 600 },
+    ])).toThrow('Each person can appear only once in splits');
+  });
+
+  it('treats an ObjectId and its string form as the same person', () => {
+    const { ObjectId } = require('mongodb');
+    const id = new ObjectId();
+    expect(() => getShares(
+      { splitType: 'custom', amountCents: 1000, splits: [
+        { userId: id, amountCents: 500 }, { userId: String(id), amountCents: 500 }] },
+      [id]
+    )).toThrow('Each person can appear only once in splits');
+  });
+});
