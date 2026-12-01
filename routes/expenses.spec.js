@@ -122,6 +122,17 @@ describe('create', () => {
     expect(res.status).toBe(400);
   });
 
+  it('rejects the same person twice in a percentage split', async () => {
+    const res = await request(app).post(`/trips/${tripId}/expenses`).send({
+      ...validBody,
+      splitType: 'percentage',
+      splits: [{ userId: String(alice), percent: 50 }, { userId: String(alice), percent: 50 }],
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/only once/);
+    expect(expensesCol.insertOne).not.toHaveBeenCalled();
+  });
+
   it('rejects custom amounts that do not match the total', async () => {
     const res = await request(app).post(`/trips/${tripId}/expenses`).send({
       ...validBody,

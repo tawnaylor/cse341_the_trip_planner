@@ -6,7 +6,13 @@ function equalShares(amountCents, memberIds) {
   return memberIds.map((userId, i) => ({ userId, amountCents: base + (i < rem ? 1 : 0) }));
 }
 
+function assertUniqueUsers(splits) {
+  const ids = splits.map((s) => String(s.userId));
+  if (new Set(ids).size !== ids.length) throw new Error('Each person can appear only once in splits');
+}
+
 function percentShares(amountCents, splits) {
+  assertUniqueUsers(splits);
   const total = splits.reduce((s, x) => s + x.percent, 0);
   if (Math.abs(total - 100) > 0.001) throw new Error('Percentages must add up to 100');
   const shares = splits.map(s => ({
@@ -20,6 +26,7 @@ function percentShares(amountCents, splits) {
 }
 
 function customShares(amountCents, splits) {
+  assertUniqueUsers(splits);
   const total = splits.reduce((s, x) => s + x.amountCents, 0);
   if (total !== amountCents) throw new Error('Custom amounts must add up to the expense total');
   return splits.map(s => ({ userId: s.userId, amountCents: s.amountCents }));
