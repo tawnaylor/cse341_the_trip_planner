@@ -14,7 +14,7 @@ const sameId = (a, b) =>
   a != null && b != null && String(a) === String(b);
 
 const getSessionUserId = (req) => {
-  // Soporta sesión estándar con req.user._id o req.session.userId si aplica
+  // Support standard session objects via req.user._id, req.user.id, or req.session.userId
   const rawId = req.user?._id ?? req.user?.id ?? req.session?.userId;
   if (!rawId || !isValidObjectId(String(rawId))) {
     return null;
@@ -22,7 +22,7 @@ const getSessionUserId = (req) => {
   return String(rawId);
 };
 
-// 1. Verifica que haya un usuario autenticado en la sesión
+// Verify that a valid authenticated user session exists before proceeding
 const requireAuthenticatedUser = (req, res, next) => {
   if (typeof req.isAuthenticated === 'function' && !req.isAuthenticated()) {
     return res.status(401).json({ message: 'Authentication is required' });
@@ -37,7 +37,7 @@ const requireAuthenticatedUser = (req, res, next) => {
   next();
 };
 
-// 2. Valida :id, busca el viaje en MongoDB y lo adjunta a req.trip
+// Validate the :id route param, fetch the trip document from MongoDB, and attach it to req.trip
 const loadTrip = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -61,7 +61,7 @@ const loadTrip = async (req, res, next) => {
   }
 };
 
-// 3. Permite acceso solo a miembros o al organizador (owner) del viaje
+// Allow access only to the trip organizer (owner) or an existing member in memberIds
 const requireTripMember = (req, res, next) => {
   const userId = req.authUserId || getSessionUserId(req);
   if (!userId) {
@@ -86,7 +86,7 @@ const requireTripMember = (req, res, next) => {
   next();
 };
 
-// 4. Exige ser el owner (organizerId) del viaje para modificar o eliminar
+// Restrict trip updates and deletion strictly to the trip owner (organizerId)
 const requireTripOwner = (req, res, next) => {
   const userId = req.authUserId || getSessionUserId(req);
   if (!userId) {
@@ -108,7 +108,7 @@ const requireTripOwner = (req, res, next) => {
   next();
 };
 
-// 5. Evita que el cliente envíe organizerId o _id en el body para forzar propiedad
+// Block clients from passing organizerId or _id in the body to spoof ownership or overwrite IDs
 const preventIdentityOverride = (req, res, next) => {
   if (req.body && typeof req.body === 'object') {
     if ('organizerId' in req.body || '_id' in req.body) {
