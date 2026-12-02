@@ -1,6 +1,35 @@
 // all shared request/response shapes
 const { id } = require('./common');
 
+const tripFields = {
+  name: {
+    type: 'string', minLength: 3, maxLength: 80,
+    description: 'Required on create; trimmed, 3-80 characters'
+  },
+  destination: {
+    type: 'string', minLength: 2,
+    description: 'Required on create; trimmed, at least 2 characters'
+  },
+  description: {
+    type: 'string', maxLength: 500,
+    description: 'Optional; at most 500 characters'
+  },
+  startDate: {
+    type: 'string', format: 'date-time',
+    description: 'Trip start date (ISO 8601 date or date-time)'
+  },
+  endDate: {
+    type: 'string', format: 'date-time',
+    description: 'Trip end date (ISO 8601 date or date-time; must be on or after startDate)'
+  },
+  memberIds: {
+    type: 'array', items: id, uniqueItems: true,
+    description: 'Optional array of local user IDs (24-hex ObjectId strings)'
+  }
+};
+const tripCreateRequired = ['name', 'destination', 'startDate', 'endDate'];
+const tripStatuses = ['planning', 'locked', 'completed'];
+
 const activityFields = {
   title: {
     type: 'string', minLength: 3, maxLength: 100, pattern: '\\S',
@@ -41,6 +70,43 @@ module.exports = {
       _id: id, displayName: { type: 'string' }, email: { type: 'string', format: 'email' },
       avatarUrl: { type: 'string', format: 'uri' }, homeCity: { type: 'string' },
       createdAt: { type: 'string', format: 'date-time' }
+    }
+  },
+  TripInput: {
+    type: 'object',
+    required: tripCreateRequired,
+    additionalProperties: false,
+    properties: tripFields,
+    example: {
+      name: 'Coastal Weekend',
+      destination: 'Santa Barbara',
+      description: 'Three-day beach trip',
+      startDate: '2026-07-10T00:00:00.000Z',
+      endDate: '2026-07-12T00:00:00.000Z',
+      memberIds: ['67a123456789abcdef000002']
+    }
+  },
+  TripUpdateInput: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      ...tripFields,
+      status: { type: 'string', enum: tripStatuses }
+    },
+    example: {
+      name: 'Coastal Weekend Extended',
+      status: 'locked'
+    }
+  },
+  Trip: {
+    type: 'object',
+    required: ['_id', 'organizerId', 'memberIds', 'status', ...tripCreateRequired],
+    properties: {
+      ...tripFields,
+      _id: id,
+      organizerId: id,
+      memberIds: { type: 'array', items: id, uniqueItems: true },
+      status: { type: 'string', enum: tripStatuses }
     }
   },
   ActivityInput: {
@@ -127,3 +193,4 @@ module.exports = {
     example: { message: 'Group Trip Planner API', docs: '/api-docs' }
   }
 };
+```[cite: 7]
