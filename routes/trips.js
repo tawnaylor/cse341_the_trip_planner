@@ -1,4 +1,4 @@
-// OWNER: Member 2
+// OWNER: ROSANA GARCIA
 // Trips routes. Add GET, POST, PUT, and DELETE here.
 // const controller = require('../controllers/trips');
 // const validate = require('../validation/trips');
