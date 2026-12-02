@@ -1,10 +1,4 @@
-// OWNER: Jacquelyn Kulmus
 // Activities controller. One exported function per route.
-// Wrap each function in try/catch and return 400, 404, or 500 as needed.
-// const { ObjectId } = require('mongodb');
-// const { getDb } = require('../db/connect');
-
-// TODO (Jacquelyn): add controller functions
 const { ObjectId } = require('mongodb');
 const { getDb } = require('../db/connect');
 

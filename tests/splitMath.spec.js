@@ -20,6 +20,13 @@ describe('percentShares', () => {
     expect(sum(shares)).toBe(1001);
   });
 
+  it('still sums to the total when percentages overshoot 100 within tolerance', () => {
+    const shares = percentShares(1000000, [
+      { userId: 'a', percent: 50.0005 }, { userId: 'b', percent: 50 }
+    ]);
+    expect(sum(shares)).toBe(1000000);
+  });
+
   it('rejects percentages that do not add up to 100', () => {
     expect(() => percentShares(1000, [{ userId: 'a', percent: 50 }])).toThrow(/100/);
   });

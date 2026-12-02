@@ -1,7 +1,4 @@
-// OWNER: Jacquelyn Kulmus
 // Activities validation rules (express-validator). Return 400 when rules fail.
-// const { body, param, validationResult } = require('express-validator');
-
 const { body, param, validationResult } = require('express-validator');
 
 const tripIdRules = [

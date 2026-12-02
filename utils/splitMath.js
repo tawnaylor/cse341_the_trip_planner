@@ -20,8 +20,14 @@ function percentShares(amountCents, splits) {
     amountCents: Math.floor((amountCents * s.percent) / 100),
   }));
   // Hand out the cents lost to rounding, one at a time, starting with the first person.
+  // Percentages within the 0.001 tolerance can also overshoot, so take cents back when needed.
   let diff = amountCents - shares.reduce((s, x) => s + x.amountCents, 0);
-  for (let i = 0; diff > 0; i = (i + 1) % shares.length, diff--) shares[i].amountCents += 1;
+  const step = Math.sign(diff);
+  for (let i = 0; diff !== 0; i = (i + 1) % shares.length) {
+    if (step < 0 && shares[i].amountCents === 0) continue;
+    shares[i].amountCents += step;
+    diff -= step;
+  }
   return shares;
 }
 

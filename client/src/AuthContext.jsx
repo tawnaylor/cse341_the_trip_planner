@@ -5,9 +5,8 @@ import { AuthContext } from './auth';
 export function AuthProvider({ children }) {
   const [status, setStatus] = useState('loading'); // loading | in | out
   useEffect(() => {
-    // There is no "who am I" route, so ask for /trips. Only a 401 means signed out;
-    // other failures (404 while the route is missing, 500, network) are left to each page to report.
-    api('/trips')
+    // /auth/me returns 401 when signed out. Other failures (500, network) are left to each page to report.
+    api('/auth/me')
       .then(() => setStatus('in'))
       .catch((err) => setStatus(err.status === 401 ? 'out' : 'in'));
   }, []);
