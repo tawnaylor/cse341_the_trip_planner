@@ -193,4 +193,3 @@ module.exports = {
     example: { message: 'Group Trip Planner API', docs: '/api-docs' }
   }
 };
-```[cite: 7]

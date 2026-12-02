@@ -14,7 +14,7 @@ router.use('/auth', require('./auth'));
 
 router.use('/users', require('./users'));
 router.use('/', require('./activities'));
-router.use('/trips', require('./trips'));
+router.use('/', require('./trips'));
 router.use('/', require('./expenses'));
 
 module.exports = router;

@@ -18,6 +18,10 @@
       "description": "Google login, current user and logout"
     },
     {
+      "name": "Trips",
+      "description": "Create, view, update and delete trips for the signed-in user"
+    },
+    {
       "name": "Activities",
       "description": "Create, view, update, delete and vote on activities"
     },
@@ -282,6 +286,319 @@
           },
           "503": {
             "description": "Authentication is not configured",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      }
+    },
+    "/trips": {
+      "get": {
+        "tags": [
+          "Trips"
+        ],
+        "summary": "List all trips for the authenticated user",
+        "description": "Requires an active session. Returns only trips where the signed-in user is the organizer or in memberIds.",
+        "responses": {
+          "200": {
+            "description": "Trips returned",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Trip"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid ID or request data",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "401": {
+            "description": "Sign in is required",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "403": {
+            "description": "Not permitted for this trip or activity, or a cross-origin write",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "404": {
+            "description": "Trip or requested item not found",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "Server or database error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Trips"
+        ],
+        "summary": "Create a trip",
+        "description": "Requires an active session. The signed-in user becomes organizerId and is included in memberIds; do not send organizerId or _id.",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TripInput"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Trip created",
+            "schema": {
+              "$ref": "#/definitions/Trip"
+            }
+          },
+          "400": {
+            "description": "Invalid ID, request fields, date range, or forbidden identity fields",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "401": {
+            "description": "Sign in is required",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "403": {
+            "description": "Not permitted for this trip or activity, or a cross-origin write",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "404": {
+            "description": "Trip or requested item not found",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "413": {
+            "description": "Request body is too large",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "415": {
+            "description": "Use application/json for the request body",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "Server or database error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      }
+    },
+    "/trips/{id}": {
+      "get": {
+        "tags": [
+          "Trips"
+        ],
+        "summary": "Get one trip by ID",
+        "description": "Requires an active session. The signed-in user must be the trip organizer or in memberIds.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Trip returned",
+            "schema": {
+              "$ref": "#/definitions/Trip"
+            }
+          },
+          "400": {
+            "description": "Invalid ID or request data",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "401": {
+            "description": "Sign in is required",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "403": {
+            "description": "Not permitted for this trip or activity, or a cross-origin write",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "404": {
+            "description": "Trip or requested item not found",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "Server or database error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Trips"
+        ],
+        "summary": "Update a trip",
+        "description": "Requires an active session. Only the trip organizer can update the trip; do not send organizerId or _id.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TripUpdateInput"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Trip updated",
+            "schema": {
+              "$ref": "#/definitions/Message"
+            }
+          },
+          "400": {
+            "description": "Invalid ID, request fields, date range, or forbidden identity fields",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "401": {
+            "description": "Sign in is required",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "403": {
+            "description": "Not permitted for this trip or activity, or a cross-origin write",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "404": {
+            "description": "Trip or requested item not found",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "413": {
+            "description": "Request body is too large",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "415": {
+            "description": "Use application/json for the request body",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "Server or database error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Trips"
+        ],
+        "summary": "Delete a trip",
+        "description": "Requires an active session. Only the trip organizer can delete the trip.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Trip deleted",
+            "schema": {
+              "$ref": "#/definitions/Message"
+            }
+          },
+          "400": {
+            "description": "Invalid ID, request fields, date range, or forbidden identity fields",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "401": {
+            "description": "Sign in is required",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "403": {
+            "description": "Not permitted for this trip or activity, or a cross-origin write",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "404": {
+            "description": "Trip or requested item not found",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "413": {
+            "description": "Request body is too large",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "415": {
+            "description": "Use application/json for the request body",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "Server or database error",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -1125,6 +1442,181 @@
         "createdAt": {
           "type": "string",
           "format": "date-time"
+        }
+      }
+    },
+    "TripInput": {
+      "type": "object",
+      "required": [
+        "name",
+        "destination",
+        "startDate",
+        "endDate"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80,
+          "description": "Required on create; trimmed, 3-80 characters"
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 2,
+          "description": "Required on create; trimmed, at least 2 characters"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional; at most 500 characters"
+        },
+        "startDate": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Trip start date (ISO 8601 date or date-time)"
+        },
+        "endDate": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Trip end date (ISO 8601 date or date-time; must be on or after startDate)"
+        },
+        "memberIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$"
+          },
+          "uniqueItems": true,
+          "description": "Optional array of local user IDs (24-hex ObjectId strings)"
+        }
+      },
+      "example": {
+        "name": "Coastal Weekend",
+        "destination": "Santa Barbara",
+        "description": "Three-day beach trip",
+        "startDate": "2026-07-10T00:00:00.000Z",
+        "endDate": "2026-07-12T00:00:00.000Z",
+        "memberIds": [
+          "67a123456789abcdef000002"
+        ]
+      }
+    },
+    "TripUpdateInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80,
+          "description": "Required on create; trimmed, 3-80 characters"
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 2,
+          "description": "Required on create; trimmed, at least 2 characters"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional; at most 500 characters"
+        },
+        "startDate": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Trip start date (ISO 8601 date or date-time)"
+        },
+        "endDate": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Trip end date (ISO 8601 date or date-time; must be on or after startDate)"
+        },
+        "memberIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$"
+          },
+          "uniqueItems": true,
+          "description": "Optional array of local user IDs (24-hex ObjectId strings)"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "planning",
+            "locked",
+            "completed"
+          ]
+        }
+      },
+      "example": {
+        "name": "Coastal Weekend Extended",
+        "status": "locked"
+      }
+    },
+    "Trip": {
+      "type": "object",
+      "required": [
+        "_id",
+        "organizerId",
+        "memberIds",
+        "status",
+        "name",
+        "destination",
+        "startDate",
+        "endDate"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80,
+          "description": "Required on create; trimmed, 3-80 characters"
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 2,
+          "description": "Required on create; trimmed, at least 2 characters"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional; at most 500 characters"
+        },
+        "startDate": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Trip start date (ISO 8601 date or date-time)"
+        },
+        "endDate": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Trip end date (ISO 8601 date or date-time; must be on or after startDate)"
+        },
+        "memberIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$"
+          },
+          "uniqueItems": true
+        },
+        "_id": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        },
+        "organizerId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "planning",
+            "locked",
+            "completed"
+          ]
         }
       }
     },
