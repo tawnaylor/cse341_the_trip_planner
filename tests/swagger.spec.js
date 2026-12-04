@@ -12,20 +12,33 @@ const routers = [
   ['', require('../routes/activities')],
   ['', require('../routes/expenses')],
   ['/users', require('../routes/users')],
-  ['/trips', require('../routes/trips')]
+  ['', require('../routes/trips')]
 ];
 
+
 test('every implemented API operation has documentation, with no invented endpoints', () => {
+  const normalizePath = (url) =>
+    url.replace(/\/+$/, '') || '/';
+
   const actual = routers.flatMap(([prefix, router]) => router.stack
     .filter(layer => layer.route)
-    .flatMap(({ route }) => Object.keys(route.methods).filter(method => route.methods[method]).map(method =>
-      `${method.toUpperCase()} ${(prefix + route.path).replace(/:([A-Za-z0-9_]+)/g, '{$1}')}`
-    ))).sort();
+    .flatMap(({ route }) => Object.keys(route.methods)
+      .filter(method => route.methods[method])
+      .map(method =>
+        `${method.toUpperCase()} ${normalizePath(
+          (prefix + route.path).replace(/:([A-Za-z0-9_]+)/g, '{$1}')
+        )}`
+      ))).sort();
+
   const documented = Object.entries(document.paths).flatMap(([url, operations]) =>
-    Object.keys(operations).filter(method => methods.includes(method)).map(method => `${method.toUpperCase()} ${url}`)
+    Object.keys(operations)
+      .filter(method => methods.includes(method))
+      .map(method => `${method.toUpperCase()} ${normalizePath(url)}`)
   ).sort();
+
   expect(documented).toEqual(actual);
 });
+
 
 test('generated JSON matches the source; run npm run swagger after documentation changes', () => {
   expect(generated).toEqual(document);

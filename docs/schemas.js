@@ -64,6 +64,65 @@ const expenseFields = {
 const expenseRequired = ['description', 'amountCents', 'paidBy', 'splitType', 'category', 'date'];
 
 module.exports = {
+  UserInput: {
+    type: 'object',
+    required: ['displayName', 'email'],
+    additionalProperties: false,
+    properties: {
+      displayName: {
+        type: 'string',
+        minLength: 2,
+        maxLength: 100
+      },
+      email: {
+        type: 'string',
+        format: 'email',
+        maxLength: 254
+      },
+      homeCity: {
+        type: 'string',
+        maxLength: 100
+      },
+      avatarUrl: {
+        type: 'string',
+        format: 'uri',
+        description: 'Optional valid HTTPS URL'
+      }
+    },
+    example: {
+      displayName: 'Demo Traveler',
+      email: 'traveler@example.com',
+      homeCity: 'Seattle',
+      avatarUrl: 'https://example.com/avatar.png'
+    }
+  },
+
+  UserUpdateInput: {
+    type: 'object',
+    minProperties: 1,
+    additionalProperties: false,
+    properties: {
+      displayName: {
+        type: 'string',
+        minLength: 2,
+        maxLength: 100
+      },
+      homeCity: {
+        type: 'string',
+        maxLength: 100
+      },
+      avatarUrl: {
+        type: 'string',
+        format: 'uri',
+        description: 'Optional valid HTTPS URL'
+      }
+    },
+    example: {
+      displayName: 'Updated Demo Traveler',
+      homeCity: 'Richland'
+    }
+  },
+
   SignedInUser: {
     type: 'object', required: ['_id', 'displayName', 'email'],
     properties: {

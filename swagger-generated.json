@@ -3,7 +3,7 @@
   "info": {
     "title": "Group Trip Planner API",
     "version": "1.0.0",
-    "description": "Open /auth/google in a browser tab to sign in, then return to /api-docs/ on the same host. GET /auth/me returns your local MongoDB user ID. Protected routes use your browser session. Users CRUD and Trips integration remain separate work items."
+    "description": "Plan group trips, propose and vote on activities, manage participants, track shared expenses, and calculate settlements. Open /auth/google in a browser tab to sign in, then return to /api-docs/ on the same host. GET /auth/me returns your local MongoDB user ID. Protected routes use your browser session. The Users endpoints manage your profile and non-login participant records. Google OAuth manages login identities."
   },
   "basePath": "/",
   "consumes": [
@@ -16,6 +16,10 @@
     {
       "name": "Authentication",
       "description": "Google login, current user and logout"
+    },
+    {
+      "name": "Users",
+      "description": "Manage user profiles and participant records"
     },
     {
       "name": "Trips",
@@ -286,6 +290,319 @@
           },
           "503": {
             "description": "Authentication is not configured",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      }
+    },
+    "/users": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "List accessible users",
+        "description": "Returns the authenticated user profile and participant records created by that user",
+        "responses": {
+          "200": {
+            "description": "Users returned successfully",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/SignedInUser"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid user ID, request data, or existing references",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "401": {
+            "description": "Sign in is required",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "403": {
+            "description": "You do not have permission to perform this operation",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "Server or database error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Create a participant",
+        "description": "Creates a non-login participant owned by the authenticated user. Google OAuth is required to create a login identity",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/UserInput"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Participant created successfully",
+            "schema": {
+              "$ref": "#/definitions/SignedInUser"
+            }
+          },
+          "400": {
+            "description": "Invalid user ID, request data, or existing references",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "401": {
+            "description": "Sign in is required",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "403": {
+            "description": "You do not have permission to perform this operation",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "413": {
+            "description": "Request body is too large",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "415": {
+            "description": "Use application/json for the request body",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "Server or database error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      }
+    },
+    "/users/{id}": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Get one user",
+        "description": "Retrieve your own profile or a participant you created",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User returned successfully",
+            "schema": {
+              "$ref": "#/definitions/SignedInUser"
+            }
+          },
+          "400": {
+            "description": "Invalid user ID, request data, or existing references",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "401": {
+            "description": "Sign in is required",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "403": {
+            "description": "You do not have permission to perform this operation",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "Server or database error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Update a user profile",
+        "description": "Update your own profile or an owned participant. Email, Google identity, and ownership fields cannot be changed",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/UserUpdateInput"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User updated successfully",
+            "schema": {
+              "$ref": "#/definitions/SignedInUser"
+            }
+          },
+          "400": {
+            "description": "Invalid user ID, request data, or existing references",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "401": {
+            "description": "Sign in is required",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "403": {
+            "description": "You do not have permission to perform this operation",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "413": {
+            "description": "Request body is too large",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "415": {
+            "description": "Use application/json for the request body",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "Server or database error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Delete a participant",
+        "description": "Delete a participant you created. Google-authenticated accounts and participants referenced by trips, activities, or expenses cannot be deleted here",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User deleted successfully",
+            "schema": {
+              "$ref": "#/definitions/Message"
+            }
+          },
+          "400": {
+            "description": "Invalid user ID, request data, or existing references",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "401": {
+            "description": "Sign in is required",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "403": {
+            "description": "You do not have permission to perform this operation",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "413": {
+            "description": "Request body is too large",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "415": {
+            "description": "Use application/json for the request body",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "Server or database error",
             "schema": {
               "$ref": "#/definitions/Error"
             }
@@ -1413,6 +1730,66 @@
     }
   },
   "definitions": {
+    "UserInput": {
+      "type": "object",
+      "required": [
+        "displayName",
+        "email"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "homeCity": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "avatarUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "Optional valid HTTPS URL"
+        }
+      },
+      "example": {
+        "displayName": "Demo Traveler",
+        "email": "traveler@example.com",
+        "homeCity": "Seattle",
+        "avatarUrl": "https://example.com/avatar.png"
+      }
+    },
+    "UserUpdateInput": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "homeCity": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "avatarUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "Optional valid HTTPS URL"
+        }
+      },
+      "example": {
+        "displayName": "Updated Demo Traveler",
+        "homeCity": "Richland"
+      }
+    },
     "SignedInUser": {
       "type": "object",
       "required": [
