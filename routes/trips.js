@@ -117,4 +117,22 @@ router.delete(
   */
 );
 
+// POST - ADD A MEMBER BY EMAIL OR USER ID (ONLY THE TRIP OWNER)
+router.post(
+  '/trips/:id/members',
+  requireAuthenticatedUser,
+  loadTrip,
+  requireTripOwner,
+  tripsController.addMember
+);
+
+// PUT - LOCK VOTED ACTIVITIES INTO THE ITINERARY (ONLY THE TRIP OWNER)
+router.put(
+  '/trips/:id/lock',
+  requireAuthenticatedUser,
+  loadTrip,
+  requireTripOwner,
+  tripsController.lockTrip
+);
+
 module.exports = router;
