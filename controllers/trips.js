@@ -38,7 +38,7 @@ const updateValidation = (data) => {
     description: Joi.string().max(500).allow(''),
     startDate: Joi.date(),
     endDate: Joi.date(),
-    status: Joi.string().valid('planning', 'locked', 'completed'),
+    status: Joi.string().valid('completed'),
     memberIds: Joi.array()
       .items(Joi.string().custom((val, helpers) => {
         if (!isValidObjectId(val)) return helpers.error('any.invalid');
@@ -52,7 +52,20 @@ const updateValidation = (data) => {
   return schema.validate(data);
 };
 
-const errorStatus = (error) => (error.name === 'ValidationError' ? 400 : 500);
+// Log the real cause on the server, but never send it to the client
+const serverError = (res, error) => {
+  console.error('Trips request failed:', error.message);
+  return res.status(500).json({ message: 'An unexpected server error occurred' });
+};
+
+// Day number (1-based) of a YYYY-MM-DD activity date within the trip, or null when undated
+const dayNumber = (startDate, date) => {
+  if (!date) return null;
+  const start = new Date(startDate);
+  const startUtc = Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate());
+  const [y, m, d] = String(date).split('-').map(Number);
+  return Math.round((Date.UTC(y, m - 1, d) - startUtc) / 86400000) + 1;
+};
 
 // GET /trips
 // USES IMPORTED VALIDATION: requireAuthenticatedUser (SETS req.authUserId FROM SESSION AND RETURNS 401 IF NO SESSION)
@@ -76,7 +89,7 @@ const getTrips = async (req, res) => {
 
     return res.status(200).json(trips);
   } catch (error) {
-    return res.status(errorStatus(error)).json({ message: error.message });
+    return serverError(res, error);
   }
 };
 
@@ -91,7 +104,7 @@ const getTripById = async (req, res) => {
 
     return res.status(200).json(req.trip);
   } catch (error) {
-    return res.status(errorStatus(error)).json({ message: error.message });
+    return serverError(res, error);
   }
 };
 
@@ -116,13 +129,15 @@ const createTrip = async (req, res) => {
       endDate: new Date(value.endDate),
       organizerId,
       memberIds,
-      status: 'planning'
+      status: 'planning',
+      itinerary: [],
+      createdAt: new Date()
     };
 
     const result = await getDb().collection('trips').insertOne(newTrip);
     return res.status(201).json({ ...newTrip, _id: result.insertedId });
   } catch (error) {
-    return res.status(errorStatus(error)).json({ message: error.message });
+    return serverError(res, error);
   }
 };
 
@@ -139,6 +154,10 @@ const updateTrip = async (req, res) => {
     const existingTrip = req.trip;
     if (!existingTrip) {
       return res.status(404).json({ message: 'Trip not found' });
+    }
+
+    if (value.status === 'completed' && existingTrip.status !== 'locked') {
+      return res.status(400).json({ message: 'Only a locked trip can be marked completed' });
     }
 
     const newStart = value.startDate ? new Date(value.startDate) : new Date(existingTrip.startDate);
@@ -169,7 +188,7 @@ const updateTrip = async (req, res) => {
 
     return res.status(200).json({ message: 'Trip updated successfully' });
   } catch (error) {
-    return res.status(errorStatus(error)).json({ message: error.message });
+    return serverError(res, error);
   }
 };
 
@@ -192,7 +211,99 @@ const deleteTrip = async (req, res) => {
 
     return res.status(200).json({ message: 'Trip deleted successfully' });
   } catch (error) {
-    return res.status(errorStatus(error)).json({ message: error.message });
+    return serverError(res, error);
+  }
+};
+
+// POST /trips/:id/members
+// Body: { "email": "..." } (a signed-in Google user) or { "userId": "..." } (for example a participant from GET /users)
+const addMemberValidation = (data) =>
+  Joi.object({
+    email: Joi.string().trim().email().max(254),
+    userId: Joi.string().pattern(/^[a-fA-F0-9]{24}$/)
+  })
+    .xor('email', 'userId')
+    .unknown(false)
+    .validate(data);
+
+const addMember = async (req, res) => {
+  try {
+    const { error, value } = addMemberValidation(req.body);
+    if (error) {
+      return res.status(400).json({ message: error.details[0].message });
+    }
+
+    const db = getDb();
+    const filter = value.email
+      ? { email: value.email.toLowerCase(), googleId: { $exists: true } }
+      : { _id: new ObjectId(value.userId) };
+    const user = await db.collection('users').findOne(filter);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    const alreadyMember = (req.trip.memberIds || []).some(
+      (id) => String(id) === String(user._id)
+    );
+    if (alreadyMember) {
+      return res.status(409).json({ message: 'User is already a member of this trip' });
+    }
+
+    await db
+      .collection('trips')
+      .updateOne({ _id: req.trip._id }, { $addToSet: { memberIds: user._id } });
+
+    return res.status(200).json({ message: 'Member added', userId: user._id });
+  } catch (error) {
+    return serverError(res, error);
+  }
+};
+
+// PUT /trips/:id/lock
+// Winners are activities with at least one vote. They become the itinerary and are marked selected; the rest are rejected
+const lockTrip = async (req, res) => {
+  try {
+    const trip = req.trip;
+    if (trip.status !== 'planning') {
+      return res.status(400).json({ message: 'This trip is not open for planning' });
+    }
+
+    const db = getDb();
+    const activities = db.collection('activities');
+    const all = await activities.find({ tripId: trip._id }).toArray();
+    const winners = all
+      .filter((a) => Array.isArray(a.votes) && a.votes.length > 0)
+      .sort((a, b) => {
+        if (a.date && b.date && a.date !== b.date) return a.date < b.date ? -1 : 1;
+        if (!a.date !== !b.date) return a.date ? -1 : 1;
+        return b.votes.length - a.votes.length || String(a._id).localeCompare(String(b._id));
+      });
+
+    if (winners.length === 0) {
+      return res.status(400).json({ message: 'At least one activity needs a vote before the trip can be locked' });
+    }
+
+    const itinerary = winners.map((a) => ({
+      day: dayNumber(trip.startDate, a.date),
+      activityId: a._id,
+      title: a.title
+    }));
+
+    // Only one request can move the trip from planning to locked
+    const claim = await db
+      .collection('trips')
+      .updateOne({ _id: trip._id, status: 'planning' }, { $set: { status: 'locked', itinerary } });
+    if (!claim.matchedCount) {
+      return res.status(400).json({ message: 'This trip is not open for planning' });
+    }
+
+    const winnerIds = winners.map((a) => a._id);
+    await activities.updateMany({ tripId: trip._id, _id: { $in: winnerIds } }, { $set: { status: 'selected' } });
+    await activities.updateMany({ tripId: trip._id, _id: { $nin: winnerIds } }, { $set: { status: 'rejected' } });
+
+    return res.status(200).json({ message: 'Trip locked', itinerary });
+  } catch (error) {
+    return serverError(res, error);
   }
 };
 
@@ -201,5 +312,7 @@ module.exports = {
   getTripById,
   createTrip,
   updateTrip,
-  deleteTrip
+  deleteTrip,
+  addMember,
+  lockTrip
 };

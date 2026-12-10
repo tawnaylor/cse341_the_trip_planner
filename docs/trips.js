@@ -64,5 +64,30 @@ module.exports = {
         200: response('Trip deleted', 'Message')
       }
     }
+  },
+  '/trips/{id}/members': {
+    post: {
+      tags: ['Trips'],
+      summary: 'Add a member to a trip',
+      description: 'Requires an active session. Only the trip organizer can add members. Send either email (a signed-in Google user) or userId, not both.',
+      parameters: [...trip, bodyParameter('TripMemberInput')],
+      responses: {
+        ...writeErrors,
+        200: response('Member added', 'Message'),
+        409: response('User is already a member', 'Error')
+      }
+    }
+  },
+  '/trips/{id}/lock': {
+    put: {
+      tags: ['Trips'],
+      summary: 'Lock voted activities into the itinerary',
+      description: 'Requires an active session. Only the organizer can lock a trip that is still planning. Activities with at least one vote become the itinerary and are marked selected; the rest are marked rejected.',
+      parameters: trip,
+      responses: {
+        ...errors,
+        200: response('Trip locked', 'TripLockResult')
+      }
+    }
   }
 };

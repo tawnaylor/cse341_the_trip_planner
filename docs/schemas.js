@@ -150,12 +150,32 @@ module.exports = {
     additionalProperties: false,
     properties: {
       ...tripFields,
-      status: { type: 'string', enum: tripStatuses }
+      status: { type: 'string', enum: ['completed'], description: 'Only a locked trip can be marked completed. Use PUT /trips/{id}/lock to lock.' }
     },
     example: {
       name: 'Coastal Weekend Extended',
-      status: 'locked'
+      status: 'completed'
     }
+  },
+  TripMemberInput: {
+    type: 'object', additionalProperties: false,
+    properties: {
+      email: { type: 'string', format: 'email', description: 'Email of a signed-in Google user' },
+      userId: id
+    },
+    example: { email: 'friend@example.com' }
+  },
+  ItineraryItem: {
+    type: 'object', required: ['day', 'activityId', 'title'],
+    properties: {
+      day: { type: 'integer', minimum: 1, description: 'Trip day number, or null when the activity has no date' },
+      activityId: id, title: { type: 'string' }
+    }
+  },
+  TripLockResult: {
+    type: 'object', required: ['message', 'itinerary'],
+    properties: { message: { type: 'string' }, itinerary: { type: 'array', items: { $ref: '#/definitions/ItineraryItem' } } },
+    example: { message: 'Trip locked', itinerary: [{ day: 1, activityId: '67a123456789abcdef000003', title: 'Visit the night market' }] }
   },
   Trip: {
     type: 'object',
@@ -165,7 +185,9 @@ module.exports = {
       _id: id,
       organizerId: id,
       memberIds: { type: 'array', items: id, uniqueItems: true },
-      status: { type: 'string', enum: tripStatuses }
+      status: { type: 'string', enum: tripStatuses },
+      itinerary: { type: 'array', items: { $ref: '#/definitions/ItineraryItem' } },
+      createdAt: { type: 'string', format: 'date-time' }
     }
   },
   ActivityInput: {

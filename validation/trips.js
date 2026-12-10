@@ -1,8 +1,7 @@
 // OWNER: ROSANA GARCIA
-// Trips validation rules (express-validator). Return 400 when rules fail.
-// const { body, param, validationResult } = require('express-validator');
-
-// TODO (Member 2): add validation rules
+// Trips middleware: session check, trip loading (400 for a bad ID, 404 when missing),
+// membership and organizer checks, and identity override protection.
+// Body validation for trips uses Joi inside controllers/trips.js.
 
 const { ObjectId } = require('mongodb');
 const { getDb } = require('../db/connect');

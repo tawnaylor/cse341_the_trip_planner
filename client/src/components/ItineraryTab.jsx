@@ -22,7 +22,7 @@ export default function ItineraryTab({ trip, goTo }) {
       <h2 style={{ fontSize: 22 }}>Itinerary</h2>
       <ol className="list">
         {days.map((d, i) => (
-          <li key={i}><strong>Day {d.day}</strong> · {d.title}</li>
+          <li key={i}><strong>{d.day ? `Day ${d.day}` : 'Day TBD'}</strong> · {d.title}</li>
         ))}
       </ol>
     </section>

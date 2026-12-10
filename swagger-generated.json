@@ -923,6 +923,144 @@
         }
       }
     },
+    "/trips/{id}/members": {
+      "post": {
+        "tags": [
+          "Trips"
+        ],
+        "summary": "Add a member to a trip",
+        "description": "Requires an active session. Only the trip organizer can add members. Send either email (a signed-in Google user) or userId, not both.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TripMemberInput"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Member added",
+            "schema": {
+              "$ref": "#/definitions/Message"
+            }
+          },
+          "400": {
+            "description": "Invalid ID, request fields, date range, or forbidden identity fields",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "401": {
+            "description": "Sign in is required",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "403": {
+            "description": "Not permitted for this trip or activity, or a cross-origin write",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "404": {
+            "description": "Trip or requested item not found",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "409": {
+            "description": "User is already a member",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "413": {
+            "description": "Request body is too large",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "415": {
+            "description": "Use application/json for the request body",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "Server or database error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      }
+    },
+    "/trips/{id}/lock": {
+      "put": {
+        "tags": [
+          "Trips"
+        ],
+        "summary": "Lock voted activities into the itinerary",
+        "description": "Requires an active session. Only the organizer can lock a trip that is still planning. Activities with at least one vote become the itinerary and are marked selected; the rest are marked rejected.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Trip locked",
+            "schema": {
+              "$ref": "#/definitions/TripLockResult"
+            }
+          },
+          "400": {
+            "description": "Invalid ID or request data",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "401": {
+            "description": "Sign in is required",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "403": {
+            "description": "Not permitted for this trip or activity, or a cross-origin write",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "404": {
+            "description": "Trip or requested item not found",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          },
+          "500": {
+            "description": "Server or database error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        }
+      }
+    },
     "/trips/{tripId}/activities": {
       "get": {
         "tags": [
@@ -1921,15 +2059,82 @@
         "status": {
           "type": "string",
           "enum": [
-            "planning",
-            "locked",
             "completed"
-          ]
+          ],
+          "description": "Only a locked trip can be marked completed. Use PUT /trips/{id}/lock to lock."
         }
       },
       "example": {
         "name": "Coastal Weekend Extended",
-        "status": "locked"
+        "status": "completed"
+      }
+    },
+    "TripMemberInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email of a signed-in Google user"
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        }
+      },
+      "example": {
+        "email": "friend@example.com"
+      }
+    },
+    "ItineraryItem": {
+      "type": "object",
+      "required": [
+        "day",
+        "activityId",
+        "title"
+      ],
+      "properties": {
+        "day": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Trip day number, or null when the activity has no date"
+        },
+        "activityId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        },
+        "title": {
+          "type": "string"
+        }
+      }
+    },
+    "TripLockResult": {
+      "type": "object",
+      "required": [
+        "message",
+        "itinerary"
+      ],
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "itinerary": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ItineraryItem"
+          }
+        }
+      },
+      "example": {
+        "message": "Trip locked",
+        "itinerary": [
+          {
+            "day": 1,
+            "activityId": "67a123456789abcdef000003",
+            "title": "Visit the night market"
+          }
+        ]
       }
     },
     "Trip": {
@@ -1994,6 +2199,16 @@
             "locked",
             "completed"
           ]
+        },
+        "itinerary": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ItineraryItem"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
         }
       }
     },
