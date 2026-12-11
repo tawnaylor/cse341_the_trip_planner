@@ -1,5 +1,5 @@
 const session = require('express-session');
-const MongoStore = require('connect-mongo');
+const { MongoStore } = require('connect-mongo');
 const { Passport } = require('passport');
 const { Strategy: GoogleStrategy } = require('passport-google-oauth20');
 const { validId, findOrCreateGoogleUser, loadUser } = require('../services/authUsers.js');
