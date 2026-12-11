@@ -23,7 +23,7 @@ test('serializes only the local user ID and rejects a Google ID', async () => {
   await expect(serialize({ _id: 'google123' })).rejects.toThrow('Invalid local user ID');
 });
 test('production session store targets the same database and a sessions collection', () => {
-  const MongoStore = require('connect-mongo');
+  const { MongoStore } = require('connect-mongo');
   const store = new session.MemoryStore();
   const create = jest.spyOn(MongoStore, 'create').mockReturnValue(store);
   try {
