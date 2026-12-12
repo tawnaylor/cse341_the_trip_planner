@@ -1,4 +1,4 @@
-// Expenses contracts. Amounts are integer cents
+// Expenses contracts. Amounts are dollars (stored as integer cents)
 const { ref, response, idParameter, bodyParameter, errors, bodyErrors } = require('./common');
 const trip = [idParameter('tripId')];
 const expense = [idParameter('id')];
@@ -23,7 +23,7 @@ module.exports = {
   '/trips/{tripId}/settlement': {
     get: {
       tags: ['Expenses'], summary: 'Calculate balances and who pays whom', parameters: trip,
-      description: 'Trip members only. All amounts are in cents. Positive balances are owed money; negative balances owe money.',
+      description: 'Trip members only. All amounts are in dollars. Positive balances are owed money; negative balances owe money.',
       responses: { ...expenseErrors, 200: response('Balances and suggested payments', 'Settlement') }
     }
   },

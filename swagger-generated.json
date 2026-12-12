@@ -31,7 +31,7 @@
     },
     {
       "name": "Expenses",
-      "description": "Shared expenses and settlement; amounts are integer cents"
+      "description": "Shared expenses and settlement; amounts are in dollars"
     },
     {
       "name": "General",
@@ -1630,7 +1630,7 @@
             "pattern": "^[a-fA-F0-9]{24}$"
           }
         ],
-        "description": "Trip members only. All amounts are in cents. Positive balances are owed money; negative balances owe money.",
+        "description": "Trip members only. All amounts are in dollars. Positive balances are owed money; negative balances owe money.",
         "responses": {
           "200": {
             "description": "Balances and suggested payments",
@@ -2347,7 +2347,7 @@
       "type": "object",
       "required": [
         "description",
-        "amountCents",
+        "amount",
         "paidBy",
         "splitType",
         "category",
@@ -2359,10 +2359,13 @@
           "minLength": 2,
           "maxLength": 100
         },
-        "amountCents": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 100000000000
+        "amount": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMinimum": true,
+          "maximum": 1000000000,
+          "description": "Dollars, at most 2 decimal places",
+          "example": 120.5
         },
         "paidBy": {
           "type": "string",
@@ -2395,14 +2398,16 @@
                 "exclusiveMinimum": true,
                 "maximum": 100
               },
-              "amountCents": {
-                "type": "integer",
+              "amount": {
+                "type": "number",
                 "minimum": 0,
-                "maximum": 100000000000
+                "exclusiveMinimum": true,
+                "maximum": 1000000000,
+                "description": "Dollars, at most 2 decimal places"
               }
             }
           },
-          "description": "For percentage: userId and percent, totaling 100. For custom: userId and amountCents, totaling the expense. For equal: leave empty."
+          "description": "For percentage: userId and percent, totaling 100. For custom: userId and amount in dollars, totaling the expense. For equal: leave empty."
         },
         "category": {
           "type": "string",
@@ -2422,7 +2427,7 @@
       },
       "example": {
         "description": "Cabin rental",
-        "amountCents": 45000,
+        "amount": 450,
         "paidBy": "67a123456789abcdef000002",
         "splitType": "equal",
         "splits": [],
@@ -2436,7 +2441,7 @@
         "_id",
         "tripId",
         "description",
-        "amountCents",
+        "amount",
         "paidBy",
         "splitType",
         "category",
@@ -2449,10 +2454,13 @@
           "minLength": 2,
           "maxLength": 100
         },
-        "amountCents": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 100000000000
+        "amount": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMinimum": true,
+          "maximum": 1000000000,
+          "description": "Dollars, at most 2 decimal places",
+          "example": 120.5
         },
         "paidBy": {
           "type": "string",
@@ -2485,14 +2493,16 @@
                 "exclusiveMinimum": true,
                 "maximum": 100
               },
-              "amountCents": {
-                "type": "integer",
+              "amount": {
+                "type": "number",
                 "minimum": 0,
-                "maximum": 100000000000
+                "exclusiveMinimum": true,
+                "maximum": 1000000000,
+                "description": "Dollars, at most 2 decimal places"
               }
             }
           },
-          "description": "For percentage: userId and percent, totaling 100. For custom: userId and amountCents, totaling the expense. For equal: leave empty."
+          "description": "For percentage: userId and percent, totaling 100. For custom: userId and amount in dollars, totaling the expense. For equal: leave empty."
         },
         "category": {
           "type": "string",
@@ -2528,9 +2538,9 @@
         "balances": {
           "type": "object",
           "additionalProperties": {
-            "type": "integer"
+            "type": "number"
           },
-          "description": "Net cents per local user ID; positive means owed money, negative means owes money"
+          "description": "Net dollars per local user ID; positive means owed money, negative means owes money"
         },
         "payments": {
           "type": "array",
@@ -2539,7 +2549,7 @@
             "required": [
               "from",
               "to",
-              "amountCents"
+              "amount"
             ],
             "properties": {
               "from": {
@@ -2550,9 +2560,10 @@
                 "type": "string",
                 "pattern": "^[a-fA-F0-9]{24}$"
               },
-              "amountCents": {
-                "type": "integer",
-                "minimum": 1
+              "amount": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMinimum": true
               }
             }
           }
@@ -2560,14 +2571,14 @@
       },
       "example": {
         "balances": {
-          "67a123456789abcdef000002": 1500,
-          "67a123456789abcdef000003": -1500
+          "67a123456789abcdef000002": 15,
+          "67a123456789abcdef000003": -15
         },
         "payments": [
           {
             "from": "67a123456789abcdef000003",
             "to": "67a123456789abcdef000002",
-            "amountCents": 1500
+            "amount": 15
           }
         ]
       }

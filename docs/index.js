@@ -42,7 +42,7 @@ module.exports = {
     },
     {
       name: 'Expenses',
-      description: 'Shared expenses and settlement; amounts are integer cents'
+      description: 'Shared expenses and settlement; amounts are in dollars'
     },
     {
       name: 'General',

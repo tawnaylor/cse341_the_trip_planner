@@ -46,22 +46,22 @@ const split = {
   properties: {
     userId: id,
     percent: { type: 'number', minimum: 0, exclusiveMinimum: true, maximum: 100 },
-    amountCents: { type: 'integer', minimum: 0, maximum: 100000000000 }
+    amount: { type: 'number', minimum: 0, exclusiveMinimum: true, maximum: 1000000000, description: 'Dollars, at most 2 decimal places' }
   }
 };
 const expenseFields = {
   description: { type: 'string', minLength: 2, maxLength: 100 },
-  amountCents: { type: 'integer', minimum: 1, maximum: 100000000000 },
+  amount: { type: 'number', minimum: 0, exclusiveMinimum: true, maximum: 1000000000, description: 'Dollars, at most 2 decimal places', example: 120.5 },
   paidBy: { ...id, description: 'Local user ID of the trip member who paid' },
   splitType: { type: 'string', enum: splitTypes },
   splits: {
     type: 'array', items: split,
-    description: 'For percentage: userId and percent, totaling 100. For custom: userId and amountCents, totaling the expense. For equal: leave empty.'
+    description: 'For percentage: userId and percent, totaling 100. For custom: userId and amount in dollars, totaling the expense. For equal: leave empty.'
   },
   category: { type: 'string', enum: categories },
   date: { type: 'string', description: 'An ISO 8601 date or date-time', example: '2026-07-01' }
 };
-const expenseRequired = ['description', 'amountCents', 'paidBy', 'splitType', 'category', 'date'];
+const expenseRequired = ['description', 'amount', 'paidBy', 'splitType', 'category', 'date'];
 
 module.exports = {
   UserInput: {
@@ -214,7 +214,7 @@ module.exports = {
   ExpenseInput: {
     type: 'object', required: expenseRequired, properties: expenseFields,
     example: {
-      description: 'Cabin rental', amountCents: 45000, paidBy: '67a123456789abcdef000002',
+      description: 'Cabin rental', amount: 450, paidBy: '67a123456789abcdef000002',
       splitType: 'equal', splits: [], category: 'lodging', date: '2026-07-01'
     }
   },
@@ -226,19 +226,19 @@ module.exports = {
     type: 'object', required: ['balances', 'payments'],
     properties: {
       balances: {
-        type: 'object', additionalProperties: { type: 'integer' },
-        description: 'Net cents per local user ID; positive means owed money, negative means owes money'
+        type: 'object', additionalProperties: { type: 'number' },
+        description: 'Net dollars per local user ID; positive means owed money, negative means owes money'
       },
       payments: {
         type: 'array', items: {
-          type: 'object', required: ['from', 'to', 'amountCents'],
-          properties: { from: id, to: id, amountCents: { type: 'integer', minimum: 1 } }
+          type: 'object', required: ['from', 'to', 'amount'],
+          properties: { from: id, to: id, amount: { type: 'number', minimum: 0, exclusiveMinimum: true } }
         }
       }
     },
     example: {
-      balances: { '67a123456789abcdef000002': 1500, '67a123456789abcdef000003': -1500 },
-      payments: [{ from: '67a123456789abcdef000003', to: '67a123456789abcdef000002', amountCents: 1500 }]
+      balances: { '67a123456789abcdef000002': 15, '67a123456789abcdef000003': -15 },
+      payments: [{ from: '67a123456789abcdef000003', to: '67a123456789abcdef000002', amount: 15 }]
     }
   },
   Message: { type: 'object', required: ['message'], properties: { message: { type: 'string' } } },

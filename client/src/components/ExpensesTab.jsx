@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
-import { money, dateLabel, toCents } from '../format';
+import { money, dateLabel, toDollars } from '../format';
 
 const SPLIT_HINTS = {
   equal: 'Everyone pays the same share. Leftover cents go to the first members.',
@@ -23,14 +23,14 @@ export default function ExpensesTab({ trip, names }) {
   async function save(e) {
     e.preventDefault();
     const f = new FormData(e.target);
-    const amountCents = toCents(f.get('amount'));
-    if (!amountCents) {
+    const amount = toDollars(f.get('amount'));
+    if (!amount) {
       setError('Enter an amount greater than zero, like 45.50');
       return;
     }
     const body = {
       description: f.get('description'),
-      amountCents,
+      amount,
       paidBy: f.get('paidBy'),
       splitType: split,
       category: f.get('category'),
@@ -43,12 +43,12 @@ export default function ExpensesTab({ trip, names }) {
         if (raw === '') continue;
         const v = split === 'percentage'
           ? (/^\d+(\.\d+)?$/.test(raw) ? Number(raw) : null)
-          : toCents(raw);
+          : toDollars(raw);
         if (v === null) {
           setError(`Enter a valid number for ${names[uid] || 'each person'}`);
           return;
         }
-        if (v > 0) splits.push(split === 'percentage' ? { userId: uid, percent: v } : { userId: uid, amountCents: v });
+        if (v > 0) splits.push(split === 'percentage' ? { userId: uid, percent: v } : { userId: uid, amount: v });
       }
       body.splits = splits;
     }
@@ -58,7 +58,7 @@ export default function ExpensesTab({ trip, names }) {
     } catch (err) { setError(err.message); }
   }
 
-  const total = items.reduce((s, e) => s + e.amountCents, 0);
+  const total = items.reduce((s, e) => s + e.amount, 0);
 
   return (
     <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -125,7 +125,7 @@ export default function ExpensesTab({ trip, names }) {
               <strong>{e.description}</strong> <span className="chip chip-completed">{e.category}</span>
               <div className="muted">Paid by {names[e.paidBy] || 'a member'} · {dateLabel(e.date)} · {e.splitType} split</div>
             </div>
-            <strong style={{ fontFamily: 'Outfit', fontSize: 20 }}>{money(e.amountCents)}</strong>
+            <strong style={{ fontFamily: 'Outfit', fontSize: 20 }}>{money(e.amount)}</strong>
           </li>
         ))}
       </ul>
