@@ -3,6 +3,7 @@ const { ObjectId } = require('mongodb');
 const { getDb } = require('../db/connect');
 const { getShares } = require('../utils/splitMath');
 const { calculateBalances, settleUp } = require('../utils/settlement');
+const { toCents, toDollars } = require('../utils/money');
 
 const expenses = () => getDb().collection('expenses');
 const trips = () => getDb().collection('trips');
@@ -61,7 +62,12 @@ function buildExpense(body, trip) {
 
   const splits = body.splitType === 'equal'
     ? []
-    : (body.splits || []).map((s) => ({ ...s, userId: new ObjectId(s.userId) }));
+    : (body.splits || []).map((s) => {
+      const split = { userId: new ObjectId(s.userId) };
+      if (s.percent !== undefined) split.percent = s.percent;
+      if (s.amount !== undefined) split.amountCents = toCents(s.amount);
+      return split;
+    });
   if (!splits.every((s) => isMember(trip, s.userId))) {
     return { message: 'Every split must be for a trip member' };
   }
@@ -69,7 +75,7 @@ function buildExpense(body, trip) {
   const doc = {
     tripId: trip._id,
     description: body.description,
-    amountCents: body.amountCents,
+    amountCents: toCents(body.amount),
     paidBy,
     splitType: body.splitType,
     splits,
@@ -84,6 +90,18 @@ function buildExpense(body, trip) {
   return { doc };
 }
 
+// Converts a stored expense (cents) to the API shape (dollars).
+function toResponse(expense) {
+  const { amountCents, splits, ...rest } = expense;
+  return {
+    ...rest,
+    amount: toDollars(amountCents),
+    splits: (splits || []).map(({ amountCents: cents, ...s }) => (
+      cents === undefined ? s : { ...s, amount: toDollars(cents) }
+    )),
+  };
+}
+
 // Log the real cause on the server, but never send it to the client.
 const fail = (res, err) => {
   console.error('Expenses request failed:', err.message);
@@ -95,14 +113,14 @@ exports.listByTrip = async (req, res) => {
     const trip = await memberTrip(req, res, req.params.tripId);
     if (!trip) return;
     const items = await expenses().find({ tripId: trip._id }).sort({ date: -1 }).toArray();
-    res.status(200).json(items);
+    res.status(200).json(items.map(toResponse));
   } catch (err) { fail(res, err); }
 };
 
 exports.getOne = async (req, res) => {
   try {
     const { expense } = await memberExpense(req, res);
-    if (expense) res.status(200).json(expense);
+    if (expense) res.status(200).json(toResponse(expense));
   } catch (err) { fail(res, err); }
 };
 
@@ -113,7 +131,7 @@ exports.create = async (req, res) => {
     const { doc, message } = buildExpense(req.body, trip);
     if (message) return res.status(400).json({ message });
     const result = await expenses().insertOne(doc);
-    res.status(201).json({ _id: result.insertedId, ...doc });
+    res.status(201).json(toResponse({ _id: result.insertedId, ...doc }));
   } catch (err) { fail(res, err); }
 };
 
@@ -124,7 +142,7 @@ exports.update = async (req, res) => {
     const { doc, message } = buildExpense(req.body, trip);
     if (message) return res.status(400).json({ message });
     await expenses().replaceOne({ _id: expense._id }, doc);
-    res.status(200).json({ _id: expense._id, ...doc });
+    res.status(200).json(toResponse({ _id: expense._id, ...doc }));
   } catch (err) { fail(res, err); }
 };
 
@@ -142,7 +160,9 @@ exports.settlement = async (req, res) => {
     const trip = await memberTrip(req, res, req.params.tripId);
     if (!trip) return;
     const items = await expenses().find({ tripId: trip._id }).toArray();
-    const balances = calculateBalances(items, trip.memberIds);
-    res.status(200).json({ balances, payments: settleUp(balances) });
+    const cents = calculateBalances(items, trip.memberIds);
+    const balances = Object.fromEntries(Object.entries(cents).map(([id, c]) => [id, toDollars(c)]));
+    const payments = settleUp(cents).map(({ amountCents, ...p }) => ({ ...p, amount: toDollars(amountCents) }));
+    res.status(200).json({ balances, payments });
   } catch (err) { fail(res, err); }
 };

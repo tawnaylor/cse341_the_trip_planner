@@ -14,21 +14,21 @@ export default function SettleTab({ trip, names }) {
 
   const name = (id) => names[id] || 'Member';
   const entries = Object.entries(data.balances);
-  const max = Math.max(1, ...entries.map(([, c]) => Math.abs(c)));
+  const max = Math.max(0.01, ...entries.map(([, c]) => Math.abs(c)));
 
   return (
     <div className="row" style={{ alignItems: 'flex-start' }}>
       <section className="card" style={{ flex: '1 1 380px', display: 'flex', flexDirection: 'column', gap: 16 }}>
         <h2 style={{ fontSize: 22 }}>Balances</h2>
         <ul className="list">
-          {entries.map(([id, cents]) => (
+          {entries.map(([id, amount]) => (
             <li key={id}>
               <div className="row between">
                 <strong>{name(id)}</strong>
-                <span>{cents > 0 ? `is owed ${money(cents)}` : cents < 0 ? `owes ${money(-cents)}` : 'is settled'}</span>
+                <span>{amount > 0 ? `is owed ${money(amount)}` : amount < 0 ? `owes ${money(-amount)}` : 'is settled'}</span>
               </div>
               <div style={{ height: 12, borderRadius: 6, background: '#E6EEF0', marginTop: 8 }}>
-                <div style={{ height: 12, borderRadius: 6, width: `${Math.max(3, (Math.abs(cents) / max) * 100)}%`, background: cents < 0 ? 'var(--coral)' : 'var(--teal)' }} />
+                <div style={{ height: 12, borderRadius: 6, width: `${Math.max(3, (Math.abs(amount) / max) * 100)}%`, background: amount < 0 ? 'var(--coral)' : 'var(--teal)' }} />
               </div>
             </li>
           ))}
@@ -42,7 +42,7 @@ export default function SettleTab({ trip, names }) {
           {data.payments.map((p, i) => (
             <li key={i} className="row between">
               <span><strong>{name(p.from)}</strong> pays <strong>{name(p.to)}</strong></span>
-              <strong style={{ fontFamily: 'Outfit', fontSize: 20, color: '#0B4552' }}>{money(p.amountCents)}</strong>
+              <strong style={{ fontFamily: 'Outfit', fontSize: 20, color: '#0B4552' }}>{money(p.amount)}</strong>
             </li>
           ))}
         </ul>
