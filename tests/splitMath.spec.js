@@ -74,3 +74,49 @@ describe('duplicate people in splits', () => {
     )).toThrow('Each person can appear only once in splits');
   });
 });
+
+
+// Regression tests for invalid monetary values and split calculations.
+describe('invalid split calculations', () => {
+  it.each([undefined, NaN, Infinity, -100, 0, 10.5])(
+    'rejects an invalid expense amount: %p',
+    (amount) => {
+      expect(() => percentShares(amount, [
+        { userId: 'a', percent: 60 },
+        { userId: 'b', percent: 40 },
+      ])).toThrow(/positive integer/);
+    }
+  );
+
+  it.each([undefined, NaN, Infinity, -10, 0, 101])(
+    'rejects an invalid percentage: %p',
+    (percent) => {
+      expect(() => percentShares(1000, [
+        { userId: 'a', percent },
+        { userId: 'b', percent: 40 },
+      ])).toThrow(/Percentages/);
+    }
+  );
+
+  it('rejects an equal split with no members', () => {
+    expect(() => equalShares(1000, []))
+      .toThrow(/member/);
+  });
+
+  it('rejects an empty percentage split', () => {
+    expect(() => percentShares(1000, []))
+      .toThrow(/splits are required/);
+  });
+
+  it('rejects an empty custom split', () => {
+    expect(() => customShares(1000, []))
+      .toThrow(/splits are required/);
+  });
+
+  it('rejects an invalid custom split amount', () => {
+    expect(() => customShares(1000, [
+      { userId: 'a', amountCents: NaN },
+      { userId: 'b', amountCents: 500 },
+    ])).toThrow(/positive integer/);
+  });
+});

@@ -14,7 +14,7 @@ const expenseId = new ObjectId('67a123456789abcdef000005');
 
 const validBody = {
   description: 'Dinner',
-  amountCents: 3001,
+  amount: 30.01,
   paidBy: String(alice),
   splitType: 'equal',
   category: 'food',
@@ -70,7 +70,7 @@ describe('validation', () => {
   });
 
   it('rejects an invalid body', async () => {
-    const res = await request(app).post(`/trips/${tripId}/expenses`).send({ ...validBody, amountCents: -5 });
+    const res = await request(app).post(`/trips/${tripId}/expenses`).send({ ...validBody, amount: -5 });
     expect(res.status).toBe(400);
     expect(expensesCol.insertOne).not.toHaveBeenCalled();
   });
@@ -78,6 +78,43 @@ describe('validation', () => {
   it('requires splits for a custom split', async () => {
     const res = await request(app).post(`/trips/${tripId}/expenses`).send({ ...validBody, splitType: 'custom' });
     expect(res.status).toBe(400);
+  });
+
+  // Regression tests for the dollar-based API.
+  it.each([0, -5, 10.999, 1000000001, 'invalid', null])(
+    'rejects an invalid dollar amount: %p',
+    async (amount) => {
+      const res = await request(app)
+        .post(`/trips/${tripId}/expenses`)
+        .send({ ...validBody, amount });
+      expect(res.status).toBe(400);
+      expect(expensesCol.insertOne).not.toHaveBeenCalled();
+    }
+  );
+
+  it('rejects the old cents-based request format', async () => {
+    const { amount, ...body } = validBody;
+    const res = await request(app)
+      .post(`/trips/${tripId}/expenses`)
+      .send({ ...body, amountCents: 3001 });
+    expect(res.status).toBe(400);
+    expect(expensesCol.insertOne).not.toHaveBeenCalled();
+  });
+
+  it('rejects a percentage split with a missing expense amount', async () => {
+    const { amount, ...body } = validBody;
+    const res = await request(app)
+      .post(`/trips/${tripId}/expenses`)
+      .send({
+        ...body,
+        splitType: 'percentage',
+        splits: [
+          { userId: String(alice), percent: 60 },
+          { userId: String(bob), percent: 40 },
+        ],
+      });
+    expect(res.status).toBe(400);
+    expect(expensesCol.insertOne).not.toHaveBeenCalled();
   });
 });
 
@@ -115,6 +152,9 @@ describe('create', () => {
     expect(doc.tripId).toEqual(tripId);
     expect(doc.paidBy).toEqual(alice);
     expect(doc.date).toBeInstanceOf(Date);
+    expect(doc.amountCents).toBe(3001);
+    expect(res.body.amount).toBe(30.01);
+    expect(res.body).not.toHaveProperty('amountCents');
   });
 
   it('rejects a payer who is not a member', async () => {
@@ -137,10 +177,35 @@ describe('create', () => {
     const res = await request(app).post(`/trips/${tripId}/expenses`).send({
       ...validBody,
       splitType: 'custom',
-      splits: [{ userId: String(alice), amountCents: 1000 }, { userId: String(bob), amountCents: 1000 }],
+      splits: [{ userId: String(alice), amount: 10 }, { userId: String(bob), amount: 10 }],
     });
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/add up/);
+  });
+
+  it('stores custom split amounts in cents and returns dollars', async () => {
+    const res = await request(app).post(`/trips/${tripId}/expenses`).send({
+      ...validBody,
+      splitType: 'custom',
+      splits: [
+        { userId: String(alice), amount: 10 },
+        { userId: String(bob), amount: 20.01 },
+      ],
+    });
+    expect(res.status).toBe(201);
+
+    const doc = expensesCol.insertOne.mock.calls[0][0];
+    expect(doc.amountCents).toBe(3001);
+    expect(doc.splits).toEqual([
+      { userId: alice, amountCents: 1000 },
+      { userId: bob, amountCents: 2001 },
+    ]);
+
+    expect(res.body.amount).toBe(30.01);
+    expect(res.body.splits).toEqual([
+      { userId: String(alice), amount: 10 },
+      { userId: String(bob), amount: 20.01 },
+    ]);
   });
 });
 
@@ -151,6 +216,16 @@ describe('update and delete', () => {
       .send({ ...validBody, tripId: String(new ObjectId()) });
     expect(res.status).toBe(200);
     expect(expensesCol.replaceOne.mock.calls[0][1].tripId).toEqual(tripId);
+    expect(expensesCol.replaceOne.mock.calls[0][1].amountCents).toBe(3001);
+    expect(res.body.amount).toBe(30.01);
+  });
+
+  it('rejects an invalid amount without updating the expense', async () => {
+    const res = await request(app)
+      .put(`/expenses/${expenseId}`)
+      .send({ ...validBody, amount: -5 });
+    expect(res.status).toBe(400);
+    expect(expensesCol.replaceOne).not.toHaveBeenCalled();
   });
 
   it('returns 404 when deleting a missing expense', async () => {
@@ -177,7 +252,7 @@ describe('settlement', () => {
   it('returns balances and payments', async () => {
     const res = await request(app).get(`/trips/${tripId}/settlement`);
     expect(res.status).toBe(200);
-    expect(res.body.balances).toEqual({ [alice]: 1500, [bob]: -1500 });
-    expect(res.body.payments).toEqual([{ from: String(bob), to: String(alice), amountCents: 1500 }]);
+    expect(res.body.balances).toEqual({ [alice]: 15, [bob]: -15 });
+    expect(res.body.payments).toEqual([{ from: String(bob), to: String(alice), amount: 15 }]);
   });
 });
